@@ -2560,3 +2560,95 @@ workflows:
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
+  hoshiyomi-ios:
+    name: 星詠み - SwiftUI Internal TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: "Codemagic Shiwake Swipe"
+    environment:
+      ios_signing:
+        provisioning_profiles:
+          - hoshiyomi_appstore
+      vars:
+        BUNDLE_ID: jp.allsunday1122.hoshiyomi
+        XCODE_PROJECT: apps/hoshiyomi/ios/Hoshiyomi.xcodeproj
+        XCODE_SCHEME: Hoshiyomi
+      xcode: latest
+    scripts:
+      - name: Prepare and validate hoshiyomi resources
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/hoshiyomi/ios"
+          bash -n prepare-ios.sh
+          bash prepare-ios.sh
+          test -s Resources/hoshiyomi.html
+      - name: Install XcodeGen and generate project
+        script: |
+          set -euo pipefail
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          cd "$CM_BUILD_DIR/apps/hoshiyomi/ios"
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path('project.yml')
+          s = p.read_text()
+          number = os.environ.get('BUILD_NUMBER', '')
+          if not number.isascii() or not number.isdecimal() or int(number) < 1:
+              raise SystemExit('FAIL: Codemagic BUILD_NUMBER missing or invalid')
+          print('PASS: Codemagic BUILD_NUMBER=' + number)
+          assert s.count('CURRENT_PROJECT_VERSION: 1') == 1
+          p.write_text(s.replace('CURRENT_PROJECT_VERSION: 1', 'CURRENT_PROJECT_VERSION: ' + number, 1))
+          PY
+          xcodegen generate
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('Hoshiyomi.xcodeproj/project.pbxproj')
+          s = p.read_text()
+          found = re.findall(r'TARGETED_DEVICE_FAMILY = [^;]+;', s)
+          assert found, 'FAIL: TARGETED_DEVICE_FAMILY not found in generated project.pbxproj'
+          p.write_text(re.sub(r'TARGETED_DEVICE_FAMILY = [^;]+;', 'TARGETED_DEVICE_FAMILY = 1;', s))
+          print('PASS: forced TARGETED_DEVICE_FAMILY=1 (' + str(len(found)) + ' occurrences)')
+          PY
+          grep -q 'TARGETED_DEVICE_FAMILY = 1;' Hoshiyomi.xcodeproj/project.pbxproj
+      - name: Apply App Store signing profiles
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/hoshiyomi/ios"
+          xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          set -euo pipefail
+          xcode-project build-ipa --project "$CM_BUILD_DIR/$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+      - name: Verify signed IPA and bundled html
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          ipa=(build/ios/ipa/*.ipa)
+          test "${#ipa[@]}" -eq 1
+          test -f "${ipa[0]}"
+          expanded="$(mktemp -d)"
+          ditto -x -k "${ipa[0]}" "$expanded"
+          app="$expanded/Payload/Hoshiyomi.app"
+          codesign --verify --deep --strict "$app"
+          python3 - "$app" <<'PY'
+          import os, pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / 'Info.plist').read_bytes())
+          assert info['CFBundleIdentifier'] == os.environ['BUNDLE_ID']
+          assert info.get('UIDeviceFamily') == [1], f"FAIL: UIDeviceFamily must be [1] (iPhone only): {info.get('UIDeviceFamily')!r}"
+          orientations = info.get('UISupportedInterfaceOrientations')
+          assert orientations == ['UIInterfaceOrientationPortrait'], f'FAIL: orientations: {orientations!r}'
+          assert info['ITSAppUsesNonExemptEncryption'] is False
+          expected = pathlib.Path('apps/hoshiyomi/ios/Resources/hoshiyomi.html').read_bytes()
+          actual = (app / 'hoshiyomi.html').read_bytes()
+          assert actual == expected, 'FAIL: bundled hoshiyomi.html mismatch'
+          print('PASS: signed IPA and bundled hoshiyomi.html')
+          PY
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
