@@ -507,6 +507,67 @@ input[type="date"] { max-width: 100%; min-width: 0; }
 .share-preview .sp-quote { margin-top: 12px; }
 .share-preview .sp-quote-label { display: block; color: #a99ad8; font-size: 0.66rem; letter-spacing: 0.18em; }
 .share-preview .sp-quote-text { display: block; color: #f0d9a8; font-size: 0.85rem; line-height: 1.7; margin-top: 3px; }
+
+/* v1.7: catalog / reports / ranking / columns */
+.cat-group { margin-top: 22px; }
+.cat-group:first-child { margin-top: 6px; }
+.cat-group-title { color: var(--gold); font-weight: normal; font-size: 1rem; margin: 0 0 4px; }
+.cat-item { display: block; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(212,181,255,0.22); border-radius: 14px; padding: 13px 14px; margin: 8px 0; color: var(--text); font: inherit; cursor: pointer; min-height: 56px; }
+.cat-item .cat-name { display: block; font-size: 0.98rem; }
+.cat-item .cat-desc { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 3px; line-height: 1.55; }
+.report-toc { list-style: none; padding: 0; margin: 8px 0 2px; }
+.report-toc li { padding: 6px 0 6px 20px; position: relative; font-size: 0.92rem; color: var(--muted); }
+.report-toc li::before { content: "✦"; position: absolute; left: 0; color: var(--accent); font-size: 0.8rem; top: 9px; }
+.report-chapter { margin-top: 26px; }
+.report-chapter h3 { color: var(--gold); font-weight: normal; font-size: 1.08rem; margin: 0 0 8px; }
+.report-chapter p { line-height: 1.9; margin: 8px 0; font-size: 0.95rem; }
+.rank-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(212,181,255,0.18); border-radius: 12px; padding: 10px 12px; margin: 6px 0; color: var(--text); font: inherit; }
+button.rank-row { cursor: pointer; }
+.rank-row.mine { border-color: var(--gold); background: rgba(240,217,168,0.08); }
+.rank-num { color: var(--gold); min-width: 2.4em; font-size: 0.95rem; }
+.rank-sign { min-width: 4.6em; font-size: 0.92rem; }
+.rank-line { flex: 1; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+.rank-score { color: var(--gold); font-size: 0.95rem; min-width: 2em; text-align: right; }
+.rank-detail-box { border-left: 3px solid var(--gold); background: var(--soft); border-radius: 0 14px 14px 0; padding: 14px 16px; margin-top: 14px; }
+.rank-detail-box p { line-height: 1.85; margin: 6px 0; font-size: 0.93rem; }
+.menu-cards { display: flex; flex-direction: column; }
+.col-body p { line-height: 1.95; margin: 12px 0; font-size: 0.96rem; }
+.prompt-box { text-align: left; }
+.prompt-box p { line-height: 1.85; }
+.rank-row { flex-wrap: wrap; }
+.rank-caption { flex-basis: 100%; font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+.recap-box { border: 1px solid rgba(240,217,168,0.35); border-radius: 12px; padding: 10px 14px; margin: 12px 0 4px; }
+.recap-line { margin: 4px 0; font-size: 0.9rem; line-height: 1.7; color: var(--gold); }
+.zukan-row { margin: 8px 0; line-height: 1.8; }
+.zukan-row .z-label { color: var(--gold); margin-right: 8px; }
+.mp-quote-row { margin: 6px 0; line-height: 1.7; font-size: 0.92rem; }
+.mp-quote-row .q-date { color: var(--muted); margin-right: 8px; font-size: 0.82rem; }
+/* ===== v1.7確定調整 (Build 8) ===== */
+.moon-mark { color: var(--gold); margin-left: 8px; font-size: 1.05rem; }
+.reflect-strip { display: block; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(212,181,255,0.22); border-radius: 999px; padding: 12px 18px; margin: 0 0 18px; color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.cat-group-sub { color: var(--muted); font-size: 0.82rem; margin: 0 0 6px; }
+.cat-row { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px solid rgba(212,181,255,0.16); border-radius: 0; padding: 12px 4px; margin: 0; color: var(--text); font: inherit; cursor: pointer; min-height: 52px; }
+.cat-feature { display: block; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(212,181,255,0.22); border-radius: 14px; padding: 13px 14px; margin: 8px 0; color: var(--text); font: inherit; cursor: pointer; min-height: 56px; }
+.cat-main { display: flex; align-items: baseline; gap: 6px; }
+.cat-main .cat-name { display: inline; }
+.read-star { color: var(--gold); font-size: 0.8rem; }
+.tonight-mark { color: var(--gold); font-size: 0.78rem; margin-left: auto; white-space: nowrap; }
+.cat-sub { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 3px; }
+.cat-sub .cat-desc { display: inline; margin-top: 0; }
+.cat-min { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+.cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; -webkit-overflow-scrolling: touch; }
+.cat-item.cat-chip { flex: 0 0 auto; width: auto; border: 1px solid rgba(212,181,255,0.35); background: rgba(255,255,255,0.03); border-radius: 999px; padding: 10px 16px; margin: 0; min-height: 44px; }
+.cat-item.cat-chip .cat-name { display: inline; font-size: 0.9rem; }
+.rank-line-link { display: block; width: 100%; text-align: left; background: transparent; border: none; color: var(--muted); font: inherit; font-size: 0.9rem; cursor: pointer; padding: 4px 0; }
+.report-toc li { cursor: pointer; }
+.toc-sum { display: block; font-size: 0.8rem; margin-top: 2px; }
+.report-ch-sum { color: var(--muted); font-size: 0.88rem; line-height: 1.7; margin: 0 0 6px; }
+.zukan-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.kw-chip { border: 1px solid rgba(240,217,168,0.45); background: rgba(240,217,168,0.07); color: var(--gold); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.zukan-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+.zukan-mine { border: 1px solid rgba(240,217,168,0.4); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; background: rgba(240,217,168,0.05); }
+.mp-history-row { display: block; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(212,181,255,0.22); border-radius: 14px; padding: 12px 14px; margin: 10px 0 4px; color: var(--text); font: inherit; cursor: pointer; }
+.today-closing { text-align: center; }
 </style>
 </head>
 <body>
@@ -769,27 +830,12 @@ input[type="date"] { max-width: 100%; min-width: 0; }
       </div>
     </header>
 
-    <div class="section home-daily">
-      <span class="moon-chip" id="home-moon">☾ 今日の星</span>
+    <div class="section home-letter-card">
+      <span class="moon-chip" id="home-moon">☾ 今日の星</span><span class="moon-mark" id="home-moon-mark" aria-hidden="true">☾</span>
       <p id="home-daily-greet" style="margin:6px 0; color:var(--gold);"></p>
-      <p id="home-daily-short" style="margin:6px 0; line-height:1.8;"></p>
-      <div class="meter">
-        <div class="meter-label"><span>今日の流れ</span><span id="home-meter-num"></span></div>
-        <div class="meter-bar"><div class="meter-fill" id="home-meter-fill" style="width:50%"></div></div>
-      </div>
-      <p class="meter-caption">星の巡りの目安</p>
-      <div id="home-daily-full" class="hidden">
-        <p id="home-daily-long" style="line-height:1.85;"></p>
-        <p id="home-week-short" style="line-height:1.85; color:var(--muted); font-size:0.92rem;"></p>
-      </div>
-      <button type="button" class="ghost" id="home-daily-more" style="margin-top:10px;">続きを読む</button>
-    </div>
-
-    <div class="quick-menu">
-      <button type="button" class="quick-btn" id="quick-essence"><span class="q-ico">✧</span>本質</button>
-      <button type="button" class="quick-btn" id="quick-compat"><span class="q-ico">♡</span>今日の相性</button>
-      <button type="button" class="quick-btn" id="quick-reflect"><span class="q-ico">☁</span>振り返り</button>
-      <button type="button" class="quick-btn" id="quick-calendar"><span class="q-ico">▦</span>カレンダー</button>
+      <h3 style="color:var(--gold); font-weight:normal; margin:6px 0 8px;">今夜の星便り</h3>
+      <div id="home-letter"></div>
+      <button type="button" class="ghost" id="home-letter-more" style="margin-top:10px;">続きを読む</button>
     </div>
 
     <div class="section entry-card">
@@ -798,10 +844,20 @@ input[type="date"] { max-width: 100%; min-width: 0; }
       <button type="button" class="primary" id="home-start-reading">鑑定をはじめる</button>
     </div>
 
+    <button type="button" class="reflect-strip" id="home-reflect-btn"><span id="home-reflect-body"></span></button>
+
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今日の振り返り</h3>
-      <div id="home-reflect-body"></div>
-      <button type="button" class="ghost" id="home-reflect-btn">今日の振り返りを書く</button>
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今夜のおすすめ</h3>
+      <div class="menu-cards" id="home-recommend"></div>
+    </div>
+
+    <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">読み物の棚</h3>
+      <div id="home-column"></div>
+    </div>
+
+    <div class="section home-rank-line-sec">
+      <button type="button" class="rank-line-link" id="home-ranking-btn"><span id="home-ranking"></span></button>
     </div>
 
     <p class="note">
@@ -816,47 +872,17 @@ input[type="date"] { max-width: 100%; min-width: 0; }
   <section class="screen hidden" id="screen-reading">
     <div class="section">
       <h2 style="font-weight:normal; margin-top:0;">鑑定</h2>
-      <p style="font-size:0.92rem; line-height:1.8;">星詠みの鑑定は「かさね星読み」。いくつもの占いを重ね、重なったテーマを読みます。新しい相談をはじめるか、前回の結果を読み返せます。</p>
-      <button type="button" class="primary" id="reading-new">新しい鑑定をはじめる</button>
-      <button type="button" class="ghost" id="reading-last">前回の結果を見る</button>
-      <p class="disclaimer" id="reading-last-note" style="margin-top:10px;"></p>
-    </div>
-    <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">収録内容の紹介</h3>
-      <p class="disclaimer">現在、すべての鑑定を無料で公開しています。ここでは収録内容の概要を表示しています。</p>
-      <div class="offer-card" style="margin-top:14px;">
-        <h3>本人・多層鑑定</h3>
-        <div class="offer-price">無料</div>
-        <p>星座・数秘・干支・相談テーマを重ねた詳細レポート。強み、つまずきやすい場面、行動のヒントを整理。</p>
-        <button type="button" id="offer-self-btn" aria-expanded="false">本人・多層鑑定の内容を見る</button>
-        <div class="offer-detail" id="offer-self-panel" hidden>
-          <p>収録内容（予定）:</p>
-          <p>第1章 あなたの星の地図 — 太陽星座・干支・数秘を一枚に重ねた全体像</p>
-          <p>第2章 強みと影 — 活きる場面と、つまずきやすい場面</p>
-          <p>第3章 テーマ別の深掘り — 選んだ相談テーマに沿った読み解き</p>
-          <p>第4章 今夜からの一歩 — 具体的な行動と振り返り項目</p>
-          <p>目安：約3,000字・読了約8分</p>
-        </div>
-      </div>
-      <div class="offer-card" style="margin-top:14px;">
-        <h3>関係・相性鑑定</h3>
-        <div class="offer-price">無料</div>
-        <p>二人の星座・元素の組み合わせをもとに、関係の特徴、すれ違いのポイント、対話のヒントを整理。</p>
-        <button type="button" id="offer-pair-btn" aria-expanded="false">関係・相性鑑定の内容を見る</button>
-        <div class="offer-detail" id="offer-pair-panel" hidden>
-          <p>収録内容（予定）:</p>
-          <p>第1章 二人の星の地図 — それぞれの星座・元素の重なり</p>
-          <p>第2章 元素の相性 — 16通りの組み合わせから読む関係の温度</p>
-          <p>第3章 すれ違いのパターン — 起きやすい行き違いと、その理由</p>
-          <p>第4章 対話のヒント — 気持ちを伝える具体的な言葉の例</p>
-          <p>目安：約4,000字・読了約10分</p>
-        </div>
-      </div>
+      <p style="font-size:0.92rem; line-height:1.8;">星詠みの鑑定は「かさね星読み」。いくつもの占いを重ね、重なったテーマを読みます。気になる棚から、静かに開いてください。</p>
+      <div id="catalog-body"></div>
     </div>
   </section>
 
   <!-- ===== Today tab ===== -->
   <section class="screen hidden" id="screen-today">
+    <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今夜の星便り</h3>
+      <div id="today-letter"></div>
+    </div>
     <div class="section">
       <h2 style="font-weight:normal; margin-top:0;">今日の星</h2>
       <span class="moon-chip" id="today-moon"></span>
@@ -880,9 +906,19 @@ input[type="date"] { max-width: 100%; min-width: 0; }
       <div id="today-compat-body"></div>
     </div>
     <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今月の運勢</h3>
+      <div id="today-monthly"></div>
+      <button type="button" class="ghost" id="today-monthly-btn" style="margin-top:10px;">今月の運勢をくわしく読む</button>
+    </div>
+    <div class="section">
       <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今日のひとこと</h3>
       <p id="today-hitokoto" style="line-height:1.85;"></p>
     </div>
+    <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">明日の運勢</h3>
+      <div id="today-tomorrow"></div>
+    </div>
+    <div class="section today-closing" id="today-closing"></div>
   </section>
 
   <!-- ===== Essence （本質） ===== -->
@@ -974,6 +1010,11 @@ input[type="date"] { max-width: 100%; min-width: 0; }
     </div>
 
     <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星の記録帳</h3>
+      <div id="mp-record"></div>
+    </div>
+
+    <div class="section">
       <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">あなたのプロフィール</h3>
       <label>お名前・ニックネーム（任意）</label>
       <input type="text" id="mp-name" maxlength="15" placeholder="例：こうへい">
@@ -1029,6 +1070,11 @@ input[type="date"] { max-width: 100%; min-width: 0; }
       <input type="date" id="mp-partner-birthday">
       <button type="button" class="primary" id="mp-save-partner">相手の情報を保存</button>
       <p class="disclaimer" id="mp-partner-note"></p>
+    </div>
+
+    <div class="section" id="mp-privacy">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">記録とプライバシー</h3>
+      <p style="font-size:0.92rem; line-height:1.8;">記録はこの端末の中だけにあります。プロフィール・鑑定結果・振り返りの記録は、外部のサーバーへ送られることなく、この端末の中でだけ処理と保存をしています。</p>
     </div>
 
     <div class="section">
@@ -1118,6 +1164,112 @@ input[type="date"] { max-width: 100%; min-width: 0; }
 </div>
 
 <!-- bottom tab bar -->
+  <!-- ===== v1.7: 章立てレポート ===== -->
+  <section class="screen hidden" id="screen-report">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="report-back">← 戻る</button>
+      <h2 id="report-title">レポート</h2>
+    </div>
+    <div class="section" id="report-toc-wrap">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">目次</h3>
+      <ul class="report-toc" id="report-toc"></ul>
+    </div>
+    <div class="section">
+      <div id="report-body"></div>
+    </div>
+  </section>
+
+  <!-- ===== v1.7: 今日の運勢ランキング ===== -->
+  <section class="screen hidden" id="screen-ranking">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="ranking-back">← 戻る</button>
+      <h2>今日の運勢ランキング</h2>
+    </div>
+    <div class="section">
+      <p class="disclaimer" id="ranking-date" style="margin-top:0;"></p>
+      <div id="ranking-body"></div>
+      <div id="ranking-detail"></div>
+    </div>
+  </section>
+
+  <!-- ===== v1.7: 月子のコラム（一覧） ===== -->
+  <section class="screen hidden" id="screen-columns">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="columns-back">← 戻る</button>
+      <h2>月子のコラム</h2>
+    </div>
+    <div class="section">
+      <p style="font-size:0.92rem; line-height:1.8; margin-top:0;">星と気持ちにまつわる、短い読み物です。占いの結果ではなく、月子の観測所からの便りとして読んでください。</p>
+      <div id="columns-today"></div>
+      <div id="columns-list"></div>
+    </div>
+  </section>
+
+  <!-- ===== v1.7: 月子のコラム（本文） ===== -->
+  <section class="screen hidden" id="screen-column">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="column-back">← 一覧へ</button>
+      <h2 id="column-title">コラム</h2>
+    </div>
+    <div class="section">
+      <div class="col-body" id="column-body"></div>
+    </div>
+  </section>
+
+  <!-- ===== v1.7: あなたの星の名前 ===== -->
+  <section class="screen hidden" id="screen-starname">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="starname-back">← 戻る</button>
+      <h2>あなたの星の名前</h2>
+    </div>
+    <div class="section">
+      <div id="starname-body"></div>
+    </div>
+  </section>
+
+  <!-- ===== v1.7相談反映: 星の図鑑 ===== -->
+  <section class="screen hidden" id="screen-zukan">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="zukan-back">← 戻る</button>
+      <h2>星の図鑑</h2>
+    </div>
+    <div class="section">
+      <p style="font-size:0.92rem; line-height:1.8; margin-top:0;">星詠みが読む星々の、小さな図鑑です。気になる項目から開いてください。</p>
+      <div id="zukan-mine"></div>
+      <div id="zukan-cats"></div>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="screen-zukan-list">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="zukan-list-back">← 図鑑へ</button>
+      <h2 id="zukan-list-title">図鑑</h2>
+    </div>
+    <div class="section">
+      <div id="zukan-list-body"></div>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="screen-zukan-kw">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="zukan-kw-back">← 戻る</button>
+      <h2 id="zukan-kw-title">キーワード</h2>
+    </div>
+    <div class="section">
+      <div id="zukan-kw-body"></div>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="screen-zukan-detail">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="zukan-detail-back">← 一覧へ</button>
+      <h2 id="zukan-detail-title">詳細</h2>
+    </div>
+    <div class="section">
+      <div id="zukan-detail-body"></div>
+    </div>
+  </section>
+
 <nav id="tabbar" class="hidden">
   <button type="button" class="tab-btn" data-tab="home"><span class="tab-ico">⌂</span>ホーム</button>
   <button type="button" class="tab-btn" data-tab="reading"><span class="tab-ico">✦</span>鑑定</button>
@@ -1384,6 +1536,11 @@ function moonPhaseName(date=new Date()){
   const labels = [[0.03,"新月"],[0.22,"三日月"],[0.28,"上弦の月"],[0.47,"十三夜"],[0.53,"満月"],[0.72,"満月すぎ"],[0.78,"下弦の月"],[0.97,"有明の月"],[1.01,"新月"]];
   return labels.find(([max])=>p<max)[1];
 }
+function moonGlyph(date = new Date()){
+  const p = moonPhaseFrac(date);
+  const glyphs = ["○", "☾", "◐", "☽", "●", "☽", "◑", "☾"];
+  return glyphs[Math.floor(p * 8) % 8];
+}
 const hyStore = {
   get(k){ try { return JSON.parse(localStorage.getItem("hy."+k)); } catch { return null; } },
   set(k,v){ try { localStorage.setItem("hy."+k, JSON.stringify(v)); } catch {} },
@@ -1501,6 +1658,22 @@ function goTab(tab){
   else if(tab === "mypage"){ renderMypage(); showScreen("screen-mypage"); }
   updateTabbar();
 }
+
+// ===== v1.7確定調整: 日付またぎの再描画（JSTの当日で組み立てる） =====
+let renderedDateKey = localDateKey();
+function checkDateRollover(){
+  const now = localDateKey();
+  if(now === renderedDateKey) return;
+  renderedDateKey = now;
+  if(!mainMode) return;
+  if(activeTab === "home") renderHome();
+  else if(activeTab === "today") renderToday();
+  else if(activeTab === "reading") renderCatalog();
+  const rk = $("screen-ranking");
+  if(rk && !rk.classList.contains("hidden")) renderRanking();
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden) checkDateRollover(); });
+window.addEventListener("focus", checkDateRollover);
 
 // ===== 保存データ =====
 function getProfile(){
@@ -1707,7 +1880,19 @@ function persistInputs(inp){
   saveProfile({name: inp.userName, blood: inp.blood, personality: inp.personality, birthday: inp.birthday});
   savePartner({relation: inp.relation, name: inp.partnerName, birthday: inp.partnerBd});
   hyStore.set("lastResult", inp);
+  markRead("hearing");
   hyStore.set("readingCount", (hyStore.get("readingCount") || 0) + 1);
+  // 星の記録帳: 鑑定が完了するたびに、今夜の星のことばを積み重ねる（同日・同じ言葉は重ねない、上限100件）
+  try {
+    const q = tonightQuoteFor(inp);
+    const log = hyStore.get("quoteLog") || [];
+    const today = localDateKey();
+    if(!log.some(en => en.date === today && en.quote === q.quote)){
+      log.push({date: today, quote: q.quote, topKeyword: q.topKw || ""});
+      while(log.length > 100) log.shift();
+      hyStore.set("quoteLog", log);
+    }
+  } catch {}
 }
 const CONCERN_LABELS = {"恋愛": "恋愛・相手の気持ち", "仕事": "仕事・キャリア", "人間関係": "人間関係・家族", "自分": "自分自身の本質"};
 function buildConfirm(){
@@ -1970,6 +2155,32 @@ const QUOTE_GENERIC = [
   "あなたのペースは、星の巡りと合っていました。"
 ];
 
+// 今夜の星のことばを、結果カードと同じ語彙・同じ数え方で決める（保存時と表示時で同じ言葉になるように）
+function tonightQuoteFor(inp){
+  const [y, m, d] = String(inp.birthday).split("-").map(Number);
+  const z = getZodiac(m, d);
+  const kwByMethod = {};
+  kwByMethod["星座"] = KW_ZODIAC[z.element].slice();
+  kwByMethod["干支"] = KW_ETO[getEto(y)].slice();
+  kwByMethod["数秘"] = KW_NUM[getNum(y, m, d)].slice();
+  if(inp.blood) kwByMethod["血液型"] = KW_BLOOD[inp.blood].slice();
+  if(inp.personality) kwByMethod["パーソナリティ"] = KW_PERS[personalityGroup(inp.personality)].slice();
+  if(inp.partnerBd){
+    const [oy, om, od] = String(inp.partnerBd).split("-").map(Number);
+    kwByMethod["元素"] = pairKeywords(z, getZodiac(om, od));
+  }
+  const kwCount = {}, kwMethods = {};
+  Object.entries(kwByMethod).forEach(([method, kws]) => {
+    kws.forEach(k => { kwCount[k] = (kwCount[k] || 0) + 1; (kwMethods[k] = kwMethods[k] || []).push(method); });
+  });
+  const sorted = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]);
+  const topKw = sorted[0] || "";
+  const quote = (topKw && kwCount[topKw] >= 2 && QUOTE_BANK[topKw])
+    ? QUOTE_BANK[topKw][seededIndex(`${inp.birthday}|${localDateKey()}|quote|${topKw}`, QUOTE_BANK[topKw].length)]
+    : QUOTE_GENERIC[seededIndex(`${inp.birthday}|${localDateKey()}|quote|generic`, QUOTE_GENERIC.length)];
+  return { quote, topKw, kwCount, kwMethods };
+}
+
 // ===== 結果カード生成（視覚優先・占い別カード） =====
 function buildResultCards(inp){
   const [y, m, d] = inp.birthday.split("-").map(Number);
@@ -1995,11 +2206,7 @@ function buildResultCards(inp){
   });
   const sharedSet = new Set(Object.keys(kwCount).filter(k => kwCount[k] >= 2));
   // v1.6: 今夜の星のことば（重なりの中心キーワードで選ぶ。日付+誕生日で固定され、再表示でも変わらない）
-  const sortedKwAll = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]);
-  const topKwAny = sortedKwAll[0];
-  const tonightQuote = (topKwAny && kwCount[topKwAny] >= 2 && QUOTE_BANK[topKwAny])
-    ? QUOTE_BANK[topKwAny][seededIndex(`${inp.birthday}|${localDateKey()}|quote|${topKwAny}`, QUOTE_BANK[topKwAny].length)]
-    : QUOTE_GENERIC[seededIndex(`${inp.birthday}|${localDateKey()}|quote|generic`, QUOTE_GENERIC.length)];
+  const tonightQuote = tonightQuoteFor(inp).quote;
 
   const cards = [];
   const name = inp.userName ? inp.userName + "さん" : "";
@@ -2097,6 +2304,8 @@ function buildResultCards(inp){
     kwChips(card, kwByMethod["干支"], sharedSet);
     shortLines(card, [
       `${etoAnimals[e]}年のあなたは、${etoSoft[e]}人です`,
+      `強み：${ETO_DETAIL[e].strength}`,
+      `つまずきやすい面：${ETO_DETAIL[e].stumble}`,
       `この進み方が、今のあなたへの追い風です`
     ]);
     cards.push(card);
@@ -2127,7 +2336,11 @@ function buildResultCards(inp){
     dw.appendChild(el("span", "drop-letter", inp.blood));
     v.appendChild(dw); card.appendChild(v);
     kwChips(card, kwByMethod["血液型"], sharedSet);
-    shortLines(card, [firstSentences(bloodText[inp.blood], 110)]);
+    shortLines(card, [
+      firstSentences(bloodText[inp.blood], 110),
+      `強み：${BLOOD_DETAIL[inp.blood].strength}`,
+      `人との関わり：${BLOOD_DETAIL[inp.blood].relation}`
+    ]);
     cards.push(card);
   }
   // 7. テーマ
@@ -2255,6 +2468,22 @@ function buildResultCards(inp){
     h3.style.cssText = "color:var(--gold);font-weight:normal;margin:0;";
     headRow.appendChild(h3);
     card.appendChild(headRow);
+    // 総括: 今夜の重なりとテーマを、短い行で置く（新しい文章は足さない）
+    {
+      const recap = el("div", "recap-box");
+      recap.dataset.recap = "closing";
+      const sortedShared = Object.keys(kwCount).filter(k => kwCount[k] >= 2).sort((a, b) => kwCount[b] - kwCount[a]);
+      const topR = sortedShared[0] || Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a])[0];
+      if(topR) recap.appendChild(el("p", "recap-line", `今夜の重なり：「${topR}」（${(kwMethods[topR] || []).join("・")}）`));
+      if(sortedShared[1]) recap.appendChild(el("p", "recap-line", `もうひとつの重なり：「${sortedShared[1]}」`));
+      if(inp.concern) recap.appendChild(el("p", "recap-line", `テーマ：${CONCERN_LABELS[inp.concern] || inp.concern}`));
+      const topKeys = [topR, sortedShared[1]].filter(Boolean);
+      const voiced = new Set();
+      topKeys.forEach(k => (kwMethods[k] || []).forEach(mn => voiced.add(mn)));
+      const quiet = Object.keys(kwByMethod).filter(mn => !voiced.has(mn));
+      if(quiet.length) recap.appendChild(el("p", "recap-line", `静かにしていた星：${quiet.join("・")}`));
+      card.appendChild(recap);
+    }
     const lines = [];
     lines.push("星の言葉は、未来を決めるものではありません。気持ちを整理するための、小さなきっかけです。");
     // パターンC: 重なりの事実を述べて、同伴で終える
@@ -2358,26 +2587,31 @@ function renderHome(){
   const info = dailyInfo();
   const prof = getProfile();
   $("home-moon").textContent = `☾ ${info.today}｜${info.moon}`;
+  const mark = $("home-moon-mark");
+  if(mark) mark.textContent = moonGlyph();
   $("home-daily-greet").textContent = homeGreeting(prof.name);
-  $("home-daily-short").textContent = info.msg;
-  $("home-meter-num").textContent = info.pct + "%";
-  $("home-meter-fill").style.width = info.pct + "%";
-  $("home-daily-long").textContent = info.full;
-  $("home-week-short").textContent = `今週の星：${info.weekMsg}`;
-  $("home-daily-full").classList.add("hidden");
-  $("home-daily-more").textContent = "続きを読む";
-  // 振り返りカード
+  // 主役は今夜の星便り: 冒頭2行だけ見せ、「続きを読む」でその場に開く
+  renderLetterInto($("home-letter"), new Date(), true);
+  const moreBtn = $("home-letter-more");
+  const moreEl = document.querySelector("#home-letter .letter-more");
+  if(moreBtn){
+    moreBtn.classList.toggle("hidden", !moreEl);
+    moreBtn.textContent = "続きを読む";
+  }
+  // 振り返りは1行の帯: 今日の記録、なければ昨日の天気を置く
   const body = $("home-reflect-body");
   body.replaceChildren();
   const entry = getReflections()[info.today];
   if(entry){
     const w = WEATHERS.find(x => x.id === entry.weather);
-    body.appendChild(el("p", "", `${w ? w.icon + " " + w.label + "の気分" : "記録あり"} — ${acceptLine(entry, prof.name)}`)).style.lineHeight = "1.8";
-    $("home-reflect-btn").textContent = "今日の振り返りを編集する";
+    body.textContent = `今日の振り返り — ${w ? w.icon + " " + w.label + "の気分" : "記録あり"}（記録済み）`;
   } else {
-    body.appendChild(el("p", "", "一日の終わりに、今日の気分を天気で残してみませんか。月子から、ひとこと届きます。")).style.lineHeight = "1.8";
-    $("home-reflect-btn").textContent = "今日の振り返りを書く";
+    const yst = new Date(); yst.setDate(yst.getDate() - 1);
+    const yEntry = getReflections()[localDateKey(yst)];
+    const yw = yEntry ? WEATHERS.find(x => x.id === yEntry.weather) : null;
+    body.textContent = yw ? `昨日のあなた：${yw.icon} ${yw.label}の気分 — 今日の振り返りを書く` : "今日の振り返りを書く";
   }
+  renderHomeExtra();
 }
 
 const PHASE_BANK = {
@@ -2385,6 +2619,7 @@ const PHASE_BANK = {
   "昼": ["昼は人との会話に追い風。短い言葉が、まっすぐ届きやすい時間です", "昼はひと息つく余白を。温かい飲み物をどうぞ", "昼は抱え込まなくていい時間。頼れることが、自然と目に入ります"],
   "夜": ["夜は振り返りの時間。今日の自分をねぎらう言葉が、自然と浮かぶ頃です", "夜は画面を閉じた先に、星を見る余白が生まれる時間です", "夜は明日の自分へ、優しく引き継ぐ時間です"]
 };
+
 // ===== 今日の星タブ =====
 function renderToday(){
   const info = dailyInfo();
@@ -2428,6 +2663,16 @@ function renderToday(){
     btn.addEventListener("click", () => goTab("mypage"));
     body.appendChild(btn);
   }
+  renderLetterInto($("today-letter"), new Date());
+  renderTomorrow();
+  renderTodayMonthly();
+  renderTodayClosing();
+}
+function renderTodayClosing(){
+  const box = $("today-closing");
+  if(!box) return;
+  box.replaceChildren();
+  box.appendChild(tsukikoBlock("今夜は、ここまでにしましょう。星は明日も、同じ空にあります。"));
 }
 
 // ===== 本質ページ =====
@@ -2726,21 +2971,8 @@ function openCalendar(){
 
 // ===== 鑑定タブ =====
 function renderReading(){
-  const last = hyStore.get("lastResult");
-  $("reading-last").disabled = !last;
-  $("reading-last-note").textContent = last ? "前回の鑑定結果を、もう一度読み返せます。" : "まだ鑑定結果がありません。";
+  renderCatalog();
 }
-function offerToggle(btnId, panelId){
-  const btn = $(btnId), panel = $(panelId);
-  if(!btn || !panel) return;
-  btn.addEventListener("click", () => {
-    const open = panel.hidden;
-    panel.hidden = !open;
-    btn.setAttribute("aria-expanded", String(open));
-    btn.textContent = open ? btn.textContent.replace("見る", "閉じる") : btn.textContent.replace("閉じる", "見る");
-  });
-}
-
 // ===== マイページ =====
 function renderMypage(){
   const prof = getProfile();
@@ -2770,6 +3002,1400 @@ function renderMypage(){
   view.appendChild(row);
   $("mp-profile-note").textContent = "";
   $("mp-partner-note").textContent = "";
+  renderMpRecord();
+}
+
+
+// ===== v1.7: コンテンツ拡充（カタログ／章立てレポート／ランキング／コラム） =====
+// 追加コンテンツはすべて書き下ろし。月子の言葉は観察の声（現在形・過去形）で、未来の保証はしない。
+
+// --- 今日の運勢ランキング用バンク（星座ごとに4本、日替わりで選ぶ） ---
+const RANK_LINES = [
+  ["最初の一歩が軽い日。迷う前に体が動いています。", "短い言葉がまっすぐ届く日。言いすぎには、少し間を。", "新しいことに目が向く日。小さな挑戦が似合う流れです。", "気持ちの切り替えが早い日。昨日のことは、昨日に置いて進めます。"],
+  ["自分のペースが守れる日。急がない選択に、安心が集まります。", "好きなものの感触を確かめたくなる日。五感が冴える流れです。", "積み重ねてきたことが、静かに役立つ日。", "心地よい場所に、長くいたくなる日。それも大切な時間です。"],
+  ["言葉のやり取りが弾む日。短い近況報告が縁をつなぎます。", "気になることが次々浮かぶ日。メモに残すと落ち着きます。", "軽い好奇心が、思わぬ発見を連れてくる日。", "話すことで考えがまとまる日。聞き役も似合います。"],
+  ["身近な人の様子が気になる日。そっと声をかける流れです。", "家の中を整えると、気持ちも整う日。", "懐かしいものに触れると、心がほどける日。", "守りたいものを確かめる日。無理のない距離も愛情です。"],
+  ["自分の持ち味が自然と表に出る日。照れずに受け取る流れです。", "誰かの一言に背中を押される日。素直さが鍵になります。", "楽しいことを先に予定に入れたくなる日。", "表現することが楽しい日。小さな舞台は日常の中にあります。"],
+  ["細部に目が届く日。整える作業が心を落ち着かせます。", "段取りを見直すと、余白が生まれる日。", "体調の小さなサインに気づける日。早めの休息が似合います。", "役に立てることが嬉しい日。抱え込みすぎには間を置いて。"],
+  ["バランス感覚が冴える日。迷いは、比べた証拠でもあります。", "人との間の空気がやわらぐ日。笑顔が橋になります。", "美しいものに目が留まる日。感性が潤う流れです。", "決めきれないことは、決めないまま置ける日。"],
+  ["物事の奥に目が向く日。静かな集中が続きます。", "大切な人との時間が深まる日。言葉は少なくても伝わります。", "調べものがはかどる日。ひとつのテーマを掘る流れです。", "気持ちの整理が進む日。手放す候補が静かに見えてきます。"],
+  ["遠くの景色に心が動く日。計画を立てるだけでも楽しい流れです。", "率直な言葉が場を軽くする日。", "学びたいことが見つかる日。入口は小さくて十分です。", "自由な時間の使い方が冴える日。寄り道に発見があります。"],
+  ["目標までの道筋が見える日。一段ずつで進めます。", "頼られる場面がある日。引き受ける範囲は自分で決められます。", "積み上げの途中経過を確かめたくなる日。", "静かな努力が、誰かの目に留まる日。"],
+  ["独自の視点が光る日。周りと違う意見が場を助けます。", "仕組みを変えたくなる日。小さな改善から試せます。", "仲間との何気ない会話に、ヒントが混ざる日。", "自分の時間を守ると、発想が戻ってくる日。"],
+  ["感受性が豊かな日。音楽や物語が心に沁みます。", "人の気持ちに寄り添える日。自分の境界も忘れずに。", "ぼんやりする時間に、答えの種が浮かぶ日。", "やさしい言葉を交わせる日。受け取る側にもなれます。"]
+];
+const RANK_COLORS = ["紺色", "藤色", "銀色", "月白色", "深緑", "山吹色", "藍色", "真珠色", "群青色", "若草色", "茜色", "星空色"];
+const RANK_ACTIONS = ["温かい飲み物をゆっくり飲む時間", "窓の外の空を30秒眺めること", "机の上をひとつだけ片づけること", "好きな曲を1曲、最後まで聴くこと", "明日の服を先に用意しておくこと", "短い近況を誰かに送ること", "手帳に今日の一言を書くこと", "湯船にゆっくり浸かること", "読みかけの本を数ページ開くこと", "靴を揃えて置くこと", "窓のそばで深呼吸を3回", "今日の自分に小さなご褒美をひとつ"];
+const RANK_WORDS = ["そのままで、進んでいます", "急がないことも、選択のひとつ", "重なったところに、光があります", "今日の小ささは、明日の確かさ", "言葉は、置く場所で変わります", "静けさも、力のうち", "比べない夜も、あります", "休むことは、戻る準備", "感じたことが、道しるべ", "積み重ねは、見えない場所で進みます", "心の天気は、移ろうもの", "あなたの歩幅で、合っています"];
+function rankingFor(dateKey){
+  const rows = zodiacs.map((z, i) => ({
+    i, z,
+    score: 40 + (hashSeed(`${dateKey}|rank|${z.name}`) % 61),
+    line: RANK_LINES[i][seededIndex(`${dateKey}|rankline|${z.name}`, RANK_LINES[i].length)]
+  }));
+  rows.sort((a, b) => (b.score - a.score) || (a.i - b.i));
+  rows.forEach((r, idx) => { r.rank = idx + 1; });
+  return rows;
+}
+function rankingDetailFor(dateKey, signName){
+  return {
+    color: RANK_COLORS[seededIndex(`${dateKey}|rankcolor|${signName}`, RANK_COLORS.length)],
+    action: RANK_ACTIONS[seededIndex(`${dateKey}|rankact|${signName}`, RANK_ACTIONS.length)],
+    word: RANK_WORDS[seededIndex(`${dateKey}|rankword|${signName}`, RANK_WORDS.length)]
+  };
+}
+
+// --- 月相（新月・満月の日付を月相計算から求める） ---
+function moonPhaseFrac(date){
+  const REF = Date.UTC(2000, 0, 6, 18, 14);
+  return (((date.getTime() - REF) / 86400000 / 29.530588853) % 1 + 1) % 1;
+}
+function moonEventsInMonth(y, m){
+  const days = new Date(y, m, 0).getDate();
+  let newDay = 1, fullDay = 15, bestN = 9, bestF = 9;
+  for(let d = 1; d <= days; d++){
+    const p = moonPhaseFrac(new Date(y, m - 1, d, 12));
+    const dn = Math.min(p, 1 - p), df = Math.abs(p - 0.5);
+    if(dn < bestN){ bestN = dn; newDay = d; }
+    if(df < bestF){ bestF = df; fullDay = d; }
+  }
+  return { newMoon: newDay, fullMoon: fullDay };
+}
+
+// --- 今月の運勢バンク ---
+const MONTH_OVERALL = [
+  "予定を詰め込むより、余白を残すほうが流れに合う月。月のはじめに整えたことが、中旬の支えになります。",
+  "人とのやり取りが増える月。言葉を選ぶ時間が、そのまま信頼の積み重ねになります。",
+  "学びと整理に向く月。気になっていたことをひとつずつ確かめる流れです。",
+  "体と心のリズムを整えることが中心になる月。休息を予定に入れることが、結果的に近道になります。",
+  "小さな挑戦が似合う月。大きく変えるより、試して確かめる循環が育ちます。",
+  "身近な関係を見直す月。距離の取り方を少し変えるだけで、空気がやわらぐ場面があります。"
+];
+const MONTH_FEEL = [
+  "気持ちは月の満ち欠けのように移ろいます。前半は静かに様子を見て、後半に言葉にする流れが合っています。",
+  "ふと昔のことを思い出す場面がある月。懐かしさは、今の自分を確かめる材料にもなります。",
+  "やる気の波が読みにくい月。波が低い日は、整えることに時間を使うと落ち着きます。",
+  "誰かの一言が長く心に残る月。受け取り方を選べることも、自分の力です。",
+  "ひとりの時間に気持ちが整う月。静けさを確保することが、対人の余裕につながります。",
+  "小さな達成感が積み重なる月。できたことを書き留めると、流れが見えやすくなります。"
+];
+const MONTH_PEOPLE = [
+  "対人では、聞き役に回る場面で信頼が育ちます。結論を急がない姿勢が、相手の本音を引き出します。",
+  "新しい出会いより、既存の関係を温め直すほうが合う月。短い近況のやり取りが効いてきます。",
+  "頼まれごとは、引き受ける前に範囲を確かめる月。曖昧なまま進めないことが、関係を守ります。",
+  "距離を置くことも選択肢の月。離れることは冷たさではなく、整えるための間です。"
+];
+const MONTH_ACTIONS = [
+  "月の初めに、今月の予定を一度だけ見渡す",
+  "新月の頃に、小さな目標をひとつ言葉にする",
+  "満月の頃に、続けてきたことを一度確かめる",
+  "週に一度、画面から離れる時間を作る",
+  "身近な人に、短い感謝を言葉で伝える",
+  "支出をひとつだけ見直し、金額を書き出す",
+  "眠る前の30分は、明日の準備だけに使う",
+  "気になる学びの入口を、ひとつ開いてみる"
+];
+const MONTH_TSUKIKO = [
+  "今月の月は、欠けた姿も含めて、ずっと空にありました。その移ろいを、今夜はここに置いておきますね。",
+  "月の満ち欠けは、急がずに巡っていました。あなたの今月も、その巡りの中にありましたね。",
+  "今月重なった言葉は、今夜の空にも残っています。その光を、ここに置いておきますね。"
+];
+
+// --- 力を発揮する環境（元素別） ---
+const ELEMENT_ENV = {
+  "火": ["火の元素のあなたは、動きながら考える環境で力が伸びます。小さく始めて反応を見られる場が合っています。", "締切や目標がはっきりした場面で、火の力は形になります。応援してくれる人の存在も追い風です。"],
+  "地": ["地の元素のあなたは、段取りと見通しのある環境で力が伸びます。続けられる仕組みがある場が合っています。", "静かに集中できる場所と、成果が見える仕組み。この二つがそろうと、地の力は安定して育ちます。"],
+  "風": ["風の元素のあなたは、情報と会話が行き交う環境で力が伸びます。意見を交わせる相手がいる場が合っています。", "新しい知識に触れられる場面で、風の力は広がります。言葉にする機会が多いほど、考えが整っていきます。"],
+  "水": ["水の元素のあなたは、安心して気持ちを出せる環境で力が伸びます。信頼できる少人数の場が合っています。", "静かな時間と、気持ちを言葉にできる相手。この二つがそろうと、水の力は深まっていきます。"]
+};
+
+// --- 今年の数字（パーソナルイヤー） ---
+// ルール: 誕生月・誕生日・対象年の数字をすべて足し、一桁になるまで足し続ける（数秘の単純ルール）。
+function digitRootOf(str){
+  let s = String(str).split("").reduce((a, c) => a + Number(c), 0);
+  while(s > 9) s = String(s).split("").reduce((a, c) => a + Number(c), 0);
+  return s || 9;
+}
+function personalYear(bd, year){
+  const parts = String(bd).split("-").map(Number);
+  return digitRootOf(String(parts[1]) + String(parts[2]) + String(year));
+}
+const PY_TEXT = {
+  1: { theme: "始まりの年", text: "新しい種をまく年にあたります。大きな成果より、最初の一歩の形が大切になる数字です。", first: "前半は、試したいことを小さく始める時期。数を絞るほど、流れが見えてきます。", second: "後半は、始めたことの手応えを確かめる時期。続けるものと置くものを、静かに分けられます。" },
+  2: { theme: "育てる年", text: "関係と協調がテーマの年。人との間で育つものに、時間を使う数字です。", first: "前半は、身近な関係を温め直す時期。短いやり取りの積み重ねが効いてきます。", second: "後半は、育ててきた関係が形を見せる時期。頼ることと頼られることの循環が生まれます。" },
+  3: { theme: "表現の年", text: "言葉と発想がテーマの年。表現した分だけ、流れが動く数字です。", first: "前半は、書き出す・話すといった小さな表現を増やす時期。", second: "後半は、表現への反応を受け取る時期。届いた言葉が、次の材料になります。" },
+  4: { theme: "土台の年", text: "整えることと積み重ねがテーマの年。土台づくりに時間を使う数字です。", first: "前半は、生活と仕事の仕組みを整える時期。地味な作業ほど効いてきます。", second: "後半は、整えた土台の上で進める時期。無理のないペースが保てます。" },
+  5: { theme: "変化の年", text: "変化と自由がテーマの年。新しい経験が、視野を広げる数字です。", first: "前半は、変化の入口が増える時期。全部に応えず、選ぶことが大切です。", second: "後半は、変化の中で守りたい軸を確かめる時期。残すものが見えてきます。" },
+  6: { theme: "支える年", text: "身近な人を支えることと、自分の居場所がテーマの年。", first: "前半は、身近な人のために動く場面が増える時期。自分の休息も予定に入れておくことが支えになります。", second: "後半は、支えることと支えられることのバランスを確かめる時期。" },
+  7: { theme: "深める年", text: "探求と内省がテーマの年。静かな時間に、答えの種が育つ数字です。", first: "前半は、学びと調べものに向く時期。ひとつのテーマを掘ることが合っています。", second: "後半は、深めたことを言葉にする時期。得た気づきが、誰かの助けにもなります。" },
+  8: { theme: "実りの年", text: "実現と達成がテーマの年。積み重ねを形にすることに、時間を使う数字です。", first: "前半は、目標と現実の距離を測る時期。数字で確かめることが助けになります。", second: "後半は、形になったものを受け取る時期。結果だけで自分を測らないことも大切です。" },
+  9: { theme: "締めくくりの年", text: "経験を意味づけ、次へ渡す準備がテーマの年。感謝と整理に時間を使う数字です。", first: "前半は、続けてきたことを振り返る時期。記録が材料になります。", second: "後半は、次の巡りに向けて余白を作る時期。置いていくものを静かに選べます。" }
+};
+const ANNUAL_TSUKIKO = [
+  "今年の星の巡りは、今夜の空にも続いていました。その流れを、ここに置いておきますね。",
+  "一年のテーマは、重なりの中に静かに見えていました。今夜は、その言葉だけを置いておきますね。",
+  "あなたの数字と星は、今夜も同じ空にありました。その並びを、ここに残しておきますね。"
+];
+
+// --- 相性レポート用バンク ---
+const PAIR_FRICTION = {
+  "火": "相手の火の元素は、気持ちが動きに直結しやすい色。あなたが様子を見ている間に、相手はもう一歩進んでいる——そんな速度の違いが、すれ違いの種になりやすい組み合わせです。",
+  "地": "相手の地の元素は、確かめてから動く色。返事や決断に時間がかかるのは、慎重さの表れです。急かすことが続くと、距離が生まれやすくなります。",
+  "風": "相手の風の元素は、言葉と情報で気持ちを整理する色。感情の話を急ぐと、相手は話題を広げて距離を取ることがあります。",
+  "水": "相手の水の元素は、気持ちを感じ取ってから言葉にする色。沈黙は拒絶とは限りません。察し合いの期待が重なると、すれ違いも深くなります。"
+};
+const PAIR_TALK = [
+  "気持ちを伝えるときは、事実と気持ちを分けて、短く伝えることが助けになります。",
+  "相手の返事を急がず、考える時間を渡すことも、対話の一部です。",
+  "希望は、ひとつに絞って言葉にすると届きやすくなります。",
+  "違和感は、小さいうちに「最近どう感じているか」の形で確かめられます。"
+];
+const PAIR_TSUKIKO = [
+  "二人の星は、今夜もそれぞれの場所で光っていました。その並びを、ここに置いておきますね。",
+  "重なったキーワードは、二人の間の景色の一部でした。今夜は、その景色を置いておきますね。"
+];
+
+// --- テーマ別レポート用バンク（テーマごとに章スロット別の書き下ろし） ---
+const THEME_REPORTS = {
+  "恋愛": { label: "恋愛の星読み",
+    flow: ["相手の反応を待つ時間が長く感じられる時期。待つ間に自分の気持ちを確かめることが、関係の土台になっています。", "距離の取り方に変化が出やすい時期。近づくことと、自分の時間を守ることの両方が、テーマになっています。"],
+    strength: ["あなたの持ち味は、相手の小さな変化に気づけること。その感覚は、関係を丁寧に育てる力になっています。", "気持ちを言葉にするときの素直さが、あなたの持ち味です。短い言葉でも、まっすぐ届いています。"],
+    caution: ["相手の気持ちを先回りして決めつけることが、偏りやすい点です。分からないことは、分からないまま置く余白も大切です。", "返事の速さで気持ちを測ることが、偏りやすい点です。相手の事情と、自分の不安は分けて見られます。"],
+    timingThis: ["今月は、関係の温度を確かめる時期。大きな決断より、小さなやり取りの積み重ねが合っています。", "今月は、自分の希望を言葉にする練習の時期。短く、具体的に伝えることが鍵になっています。"],
+    timingNext: ["来月は、関係が一歩進むきっかけが混ざる時期。今月整えた気持ちが、そのまま支えになります。", "来月は、距離感の調整がテーマになる時期。今月の観察が、来月の対話を助けます。"],
+    step: ["相手への次の連絡は、要件と気持ちを分けて書いてみる", "会いたい気持ちと、休みたい気持ちの両方を書き出してみる"],
+    tsukiko: ["あの人との距離は、今夜の星にも映っていました。近いとも遠いとも決めず、そのまま置いておきますね。", "二人の間の空気は、言葉にしなくても少しずつ移ろっていました。今夜は、その移ろいだけを見ておきますね。"] },
+  "仕事": { label: "仕事の星読み",
+    flow: ["評価より先に、積み重ねが見え始める時期。途中経過を言葉にすることが、次の流れを作っています。", "役割の見直しがテーマになる時期。引き受けることと、手放すことの境目が目に入ります。"],
+    strength: ["あなたの持ち味は、全体像を描いてから動けること。段取りの丁寧さが、周囲の安心につながっています。", "続ける力そのものが持ち味です。目立たない積み重ねが、確かな土台になっています。"],
+    caution: ["抱え込みすぎることが、偏りやすい点です。頼ることは、手放すこととは違います。", "結果を急ぐあまり、途中経過の価値を小さく見積もることが、偏りやすい点です。"],
+    timingThis: ["今月は、土台を整える時期。新しい挑戦より、続けられる仕組みづくりが合っています。", "今月は、対話が鍵になる時期。結論を急がず、意図を確かめる時間が支えになります。"],
+    timingNext: ["来月は、整えた土台の上で小さく試す時期。今月の準備が、そのまま使えます。", "来月は、役割の変化が混ざる時期。今月決めた境目が、来月の自分を助けます。"],
+    step: ["明日の最初の一手だけを、小さく書き出す", "引き受けていることを書き出し、続ける・手放すに分けてみる"],
+    tsukiko: ["仕事の星は、今夜も同じ場所で光っていました。進んだ分も、止まった分も、そのまま置いておきますね。", "抱えてきたものの重さは、星の重なりにも映っていました。今夜は、その事実だけを置いておきますね。"] },
+  "お金": { label: "金運の星読み",
+    flow: ["支出の流れを見直すことがテーマになる時期。金額より先に、使い方の癖が見えてきます。", "お金との付き合い方に、小さな変化が出やすい時期。整えることが安心につながっています。"],
+    strength: ["あなたの持ち味は、先を見て備えられること。小さな備えの積み重ねが、安心の土台になっています。", "価値を見極める目が持ち味です。本当に大切なものへの使い方が、ぶれにくい人です。"],
+    caution: ["不安から、必要以上に締めすぎることが、偏りやすい点です。使う喜びまで削らないことが大切です。", "気分で大きく動かすことが、偏りやすい点です。一晩置いてから決める余白が助けになります。"],
+    timingThis: ["今月は、固定の支出を見直す時期。ひとつ整えるだけでも、流れが変わります。", "今月は、備えの仕組みを確かめる時期。自動で続く形にしておくことが合っています。"],
+    timingNext: ["来月は、整えた流れの中で小さく使う時期。今月の見直しが、そのまま安心になります。", "来月は、学びへの投資がテーマになる時期。今月の余白が、来月の選択肢につながります。"],
+    step: ["今月の支出をひとつだけ見直し、金額を書き出す", "使っていない定期の支払いがないか、一度だけ確かめる"],
+    tsukiko: ["お金の流れは、今夜の星にも静かに映っていました。多いとも少ないとも決めず、そのまま置いておきますね。", "整えてきたことは、重なりの中にも見えていました。今夜は、その確かさだけを置いておきますね。"] },
+  "人間関係": { label: "対人関係の星読み",
+    flow: ["身近な人との距離感がテーマになる時期。近さの正解はひとつではないことが、見えてきます。", "言葉の行き違いが起きやすい時期。事実と気持ちを分けて伝えることが、関係を守っています。"],
+    strength: ["あなたの持ち味は、場の空気を読めること。その感覚が、関係の潤滑油になっています。", "相手の立場を想像できることが持ち味です。想像と確認の両方がそろうと、関係は穏やかになります。"],
+    caution: ["相手に合わせすぎて、自分の希望を後回しにすることが、偏りやすい点です。", "察してもらうことを期待しすぎることが、偏りやすい点です。言葉にする勇気が、関係を助けます。"],
+    timingThis: ["今月は、関係の棚卸しの時期。心地よい距離を確かめることが合っています。", "今月は、短い対話を重ねる時期。長い話し合いより、こまめな確認が効いてきます。"],
+    timingNext: ["来月は、整えた距離の中で関係が育つ時期。今月の観察が支えになります。", "来月は、新しい関わりが混ざる時期。今月決めた境目が、自分を守ります。"],
+    step: ["次に会ったときの最初の一言を、心の中で用意しておく", "近況をひとことだけ送ってみる。返事の速さは気にしない"],
+    tsukiko: ["人との距離は、今夜の星の並びにも似ていました。近い星も、遠い星も、それぞれの場所で光っています。", "身近な人とのことは、今夜の重なりにも映っていました。そのままの距離で、置いておきますね。"] },
+  "健康": { label: "休息と回復の星読み",
+    flow: ["体と心のリズムを整えることがテーマになる時期。眠りの質が、全体の流れを左右しています。", "回復に時間を使うことが、前に進むことと同じ意味を持つ時期です。"],
+    strength: ["あなたの持ち味は、自分の調子の変化に気づけること。小さなサインを見逃さない感覚があります。", "整える力そのものが持ち味です。生活のリズムを保つ工夫が、土台になっています。"],
+    caution: ["頑張れる日と同じペースを、毎日求めることが、偏りやすい点です。波があることを前提にできます。", "休むことに理由を探しすぎることが、偏りやすい点です。休息は、予定のひとつとして置けます。"],
+    timingThis: ["今月は、眠りのリズムを整える時期。寝る前の過ごし方をひとつ決めることが合っています。", "今月は、体の声を確かめる時期。小さな違和感を、早めに扱うことが支えになります。"],
+    timingNext: ["来月は、整えたリズムの上で活動が広がる時期。今月の休息が、そのまま力になります。", "来月は、ペース配分の見直しがテーマになる時期。今月の記録が助けになります。"],
+    step: ["今夜は画面を早めに閉じて、温かい飲み物を一杯", "眠る時間と起きる時間を、今週だけ固定してみる"],
+    tsukiko: ["体と心のことは、今夜の月にも映っていました。調子の波も含めて、そのまま置いておきますね。", "休んだ時間も、夜の一部として残っていました。今夜は、その静けさを置いておきますね。"] }
+};
+
+// --- 月子のコラム（書き下ろしの短い読み物。読み手の運勢を語る文章ではない） ---
+const COLUMNS = [
+  { title: "かさね星読みが生まれた夜", paras: [
+    "星詠みが大切にしているのは、ひとつの占いの言葉を、そのまま答えにしないことです。星座が語るあなたと、数秘が語るあなたは、少しずつ違う顔をしています。どちらが正しいのかではなく、どこが重なっているのか。そこに目を向ける読み方が、かさね星読みです。",
+    "重なる言葉は、偶然の一致として片づけることもできます。けれど、違う道具で測って同じ場所に着いた言葉には、その人らしさの芯が映りやすい。月子はそう考えて、重なったところだけを、静かに読み解いています。",
+    "ひとつの星の光は小さくても、重なると形が見えてきます。あなたの星図も、ひとつの言葉では言い表せない重なりの集まりです。今夜の空を見上げるとき、その重なりを思い出してもらえたら嬉しいです。",
+    "生まれた夜、という言い方をしましたが、実際には静かな試行錯誤の積み重ねでした。ひとつの占いの言葉に頼りすぎないこと。重なりだけを信じるのでもなく、重なりを入口にすること。その境目を探す時間が、星詠みの読み方を育ててきました。"
+  ] },
+  { title: "月の満ち欠けと気持ち", paras: [
+    "月は、約29日半で満ち欠けをひと巡りします。新月の暗い空、半分の月、満月の明るい夜。空の明るさが変わると、人の気持ちの波も、なんとなく変わるように感じることがあります。",
+    "もちろん、月の形が気持ちを決めるわけではありません。けれど、巡るものを眺めることは、自分の波にも巡りがあると思い出す手がかりになります。調子の波は、止まっているのではなく、移ろっている途中なのです。",
+    "星詠みのカレンダーに月相を添えているのは、そのためです。今夜の月がどんな形かを知ることは、今の自分の波の場所を知る、小さな目印になります。",
+    "満月の夜に眠りが浅くなる人もいれば、新月の頃に気持ちが沈む人もいます。感じ方は人それぞれです。大切なのは、波があることを知っていること。波の場所が分かれば、無理をする日と休む日を、自分で選べるようになります。"
+  ] },
+  { title: "あなたの星の名前のつけ方", paras: [
+    "星詠みでは、鑑定のたびに「あなたの星の名前」が生まれます。名前の前半は数秘の数字から、後半は生まれた日の星座から来ています。数字のテーマと、星座の象徴が重なった場所に、名前が置かれます。",
+    "たとえば数秘3は「表現と創造」。そこに双子座の象徴が重なると、「流れ星を追う言葉の渡し守」のような名前になります。同じ星座でも、数字が違えば名前は変わります。世界にひとつだけ、というより、あなたの数字と星の組み合わせの記録です。",
+    "名前は、呼ばれるためにあります。自分の星に名前があると、鑑定の結果が「情報」から「自分の物語」に少し近づきます。マイページの星図カードで、いつでも呼びに来てください。",
+    "名前の材料は、誕生日だけです。同じ誕生日の人は同じ名前になります。けれど、その名前をどう受け取るかは、その人だけのものです。名前は星の住所のようなもの。届く手紙の中身は、あなたの物語のほうです。"
+  ] },
+  { title: "元素（火・地・風・水）の話", paras: [
+    "星座は、生まれた日だけでなく「元素」でも分けられます。火・地・風・水の四つです。火は動く力、地は形にする力、風は言葉と情報、水は感じる力。星座の個性の奥にある、温度のようなものです。",
+    "相性を読むとき、星詠みはこの元素の組み合わせを見ます。同じ元素同士は呼吸が合いやすく、違う元素は、互いに持っていないものを渡し合えます。合う・合わないではなく、どんな温度の関係かを読むための物差しです。",
+    "自分の元素を知ると、人との距離の取り方の癖も見えてきます。火の人は近づく速さ、地の人は確かめる丁寧さ。癖は欠点ではなく、その人の色です。",
+    "四つの元素は、人の全部を説明するものではありません。けれど、関係の温度を眺める窓にはなります。窓がひとつ増えると、相手のことが少しだけ分かりやすくなる。その分かりやすさが、星詠みの目指すところです。"
+  ] },
+  { title: "数秘の「3」をめぐって", paras: [
+    "数秘で「3」は、表現と創造の数字です。誕生日の数字をすべて足して一桁にしたとき、3になる人は、言葉や発想で場に彩りを添えるテーマを持っています。",
+    "3の面白さは、未完成を許すところにあります。完璧な形を待つより、小さく出してみて、反応を受け取る。その循環の中で、表現は育っていきます。星詠みの星の名前でも、3は「流れ星を追う」という言葉を受け持っています。",
+    "もちろん、数字ひとつで人が決まるわけではありません。けれど「3」という目印があると、自分の表現の癖を眺める窓がひとつ増えます。数字は、答えではなく窓なのです。",
+    "3に限らず、どの数字にも表と裏があります。表現の数字3は、言葉が増える分だけ、気持ちが散らかりやすい面も持ちます。数字の両面を知ることが、数字に振り回されずに付き合うコツです。窓から見える景色は、立つ場所で変わります。"
+  ] },
+  { title: "振り返りが星になるまで", paras: [
+    "星詠みの振り返りは、一日の気分を天気で残す仕組みです。晴れ、曇り、雨。言葉にするほどでもない気持ちも、天気なら選べます。その小さな記録が、カレンダーに並んでいきます。",
+    "記録が増えると、自分の波が見えてきます。雨の日が続いた週、晴れが戻ってきた日。星図カードの星が鑑定のたびに増えるように、振り返りの天気も、あなたの時間の記録として積み重なっていきます。",
+    "振り返りは、反省のためではありません。今日の天気を置いておくこと。それだけで、明日の自分への小さな手紙になります。月子は、その天気にひとこと添える役目を持っています。",
+    "星図カードの星は、鑑定の記録です。振り返りの天気は、気持ちの記録です。どちらも、あなたの時間が見える形で残ること。その「見えること」が、星詠みが記録を大切にする理由です。記録は、未来の自分への小さな贈り物でもあります。"
+  ] },
+  { title: "曇りの夜の読み方", paras: [
+    "星が見えない夜もあります。雲が空を覆う夜は、観測所の窓からも星は見えません。けれど、星がないわけではない。雲の向こうで、星はいつもと同じ場所にあります。",
+    "気持ちが曇る日も、同じかもしれません。答えが見えない日は、見えないことが事実なのです。無理に晴らそうとせず、曇りのまま置いておく。星詠みの読み方は、そういう夜のためにもあります。",
+    "雲は、移ろいます。今日の曇りが、季節のどこにいるのか。カレンダーの月相と一緒に眺めると、巡りの途中であることが思い出せます。見えない夜の読み方も、星読みのうちです。",
+    "観測所では、曇りの夜は記録だけを残します。「今夜は見えなかった」という記録も、立派な観測です。気持ちの記録も同じです。書けなかった日ではなく、曇りだった日として残しておけます。曇りの記録が並ぶと、晴れた日のありがたさも、静かに見えてきます。"
+  ] },
+  { title: "言葉にならない気持ちの置き場所", paras: [
+    "気持ちは、いつも言葉になるとは限りません。名前のつかないもやもやや、理由の分からない重さ。そういうものは、無理に言葉にしようとすると、かえって形を変えてしまいます。",
+    "星詠みの鑑定では、気持ちを天気のような目印で置くことができます。「さみしい」と選ぶことも、選ばずに進むこともできます。言葉にならないものは、ならないまま置いておける場所が、ここにはあります。",
+    "置いておくことは、放っておくこととは違います。置いたものは、後から見に来られます。気持ちに居場所があること。それだけで、夜の過ごし方は少し変わります。",
+    "月子が結果の最初に、あなたの言葉をそのまま置くのは、この考えからです。拾って、置く。それ以上でも、それ以下でもなく。言葉にならない気持ちにも、置き場所がある夜を、星詠みは用意しています。置いた気持ちは、消えるわけではありません。見える場所にあること、それが静かな安心になります。"
+  ] },
+  { title: "月子の観測所だより・冬", paras: [
+    "冬の空は、星がよく見える季節です。空気が澄んで、星の光がまっすぐ届きます。観測所の窓から見える冬の星座は、夏より少し凛として、静けさが似合います。",
+    "月子は冬の夜、温かい飲み物を用意してから窓を開けます。寒い夜ほど、星は近くに見える気がするからです。もちろん、星までの距離は変わりません。変わるのは、見る側の静けさのほうです。",
+    "あなたの冬の夜にも、澄んだ空の日があります。寒さの中で見える星は、夏の星とは違う言葉を持っています。今夜の空を、一度だけ見上げてみてください。",
+    "冬の観測は、指先が冷える仕事です。それでも月子が窓を開けるのは、冬の星がいちばん正直に見えるからです。寒さと静けさの中で見る星は、言葉も少なく、光だけが残ります。冬の夜が長いのは、星を見る時間も長いということです。月子は、その長さを気に入っています。"
+  ] },
+  { title: "同じ星が重なるとき", paras: [
+    "かさね星読みで大切なのは、「同じ言葉に、違う占いが着く」瞬間です。星座からも、干支からも、数秘からも「安定」という言葉が届いたとき。その重なりは、その人の芯に近い場所を指しています。",
+    "重なりは、強い言葉ほど目立つとは限りません。静かな言葉の重なりほど、日常の中で静かに効いています。「整える」「受け入れる」のような言葉の重なりは、暮らしの土台のありかを示します。",
+    "重ならない言葉にも、意味があります。ひとつの占いだけが届けた言葉は、その人のまだ静かな一面かもしれません。重なりと、重ならなさ。その両方で、星図はできています。",
+    "重なりを読むことは、答えをひとつに絞ることではありません。重なった言葉を入口にして、自分の今を眺め直すことです。星は答えを渡しません。眺めるための、静かな材料を渡すだけです。それで十分な夜もあります。"
+  ] }
+];
+function columnOfToday(){
+  const idx = seededIndex(`${localDateKey()}|column`, COLUMNS.length);
+  return { idx, col: COLUMNS[idx] };
+}
+
+// --- かさね集計（プロフィール版。結果カードと同じ語彙・同じ数え方） ---
+function kasaneFromParts(bd, blood, personality){
+  const [y, m, d] = String(bd).split("-").map(Number);
+  const z = getZodiac(m, d), e = getEto(y), num = getNum(y, m, d);
+  const kwByMethod = {};
+  kwByMethod["星座"] = KW_ZODIAC[z.element].slice();
+  kwByMethod["干支"] = KW_ETO[e].slice();
+  kwByMethod["数秘"] = KW_NUM[num].slice();
+  if(blood) kwByMethod["血液型"] = KW_BLOOD[blood].slice();
+  if(personality) kwByMethod["パーソナリティ"] = KW_PERS[personalityGroup(personality)].slice();
+  const kwCount = {}, kwMethods = {};
+  Object.entries(kwByMethod).forEach(([method, kws]) => {
+    kws.forEach(k => { kwCount[k] = (kwCount[k] || 0) + 1; (kwMethods[k] = kwMethods[k] || []).push(method); });
+  });
+  const sorted = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]);
+  const shared = sorted.filter(k => kwCount[k] >= 2);
+  return { z, e, num, bd: String(bd), kwByMethod, kwCount, kwMethods, topKw: sorted[0] || "", shared };
+}
+function profileKasane(){
+  const pz = profileZodiac();
+  if(!pz) return null;
+  const prof = getProfile();
+  const k = kasaneFromParts(pz.bd, prof.blood, prof.personality);
+  return { ...k, name: prof.name, blood: prof.blood, personality: prof.personality };
+}
+function tsukikoBlock(text){
+  const d = el("div", "tsukiko-line");
+  d.appendChild(tsukikoFace(30));
+  d.appendChild(el("span", "", text));
+  return d;
+}
+function pick(seed, arr){ return arr[seededIndex(seed, arr.length)]; }
+
+// ===== 鑑定タブのカタログ =====
+const CATALOG = [
+  { group: "あなたを知る", sub: "自分の星を、ゆっくりと", items: [
+    { id: "hearing", name: "本人・多層鑑定", desc: "聞いてから読む、中心の鑑定", min: 8 },
+    { id: "essence", name: "本質と才能", desc: "土台と力の発揮のしかた", min: 4 },
+    { id: "starname", name: "あなたの星の名前", desc: "星座と数秘が重なった名前", min: 2 }
+  ] },
+  { group: "運勢", sub: "巡る星の、静かな目安", items: [
+    { id: "ranking", name: "今日の運勢ランキング", desc: "12星座の今日の流れ", min: 2 },
+    { id: "weekly", name: "今週の運勢", desc: "今日の星タブで読む一週間", min: 1 },
+    { id: "tomorrow", name: "明日の運勢", desc: "今日の星タブで読む明日", min: 1 },
+    { id: "monthly", name: "今月の運勢", desc: "月相の節目まで読む一月", min: 4 },
+    { id: "annual", name: "今年のテーマ", desc: "今年の数字から読む一年", min: 3 }
+  ] },
+  { group: "テーマ別鑑定", sub: "気になるテーマを、ひとつずつ", chips: true, items: [
+    { id: "theme:恋愛", name: "恋愛の星読み", desc: "距離と気持ちの置き場所", min: 4 },
+    { id: "theme:仕事", name: "仕事の星読み", desc: "進め方の軸と負担の分け方", min: 4 },
+    { id: "theme:お金", name: "金運の星読み", desc: "お金との付き合い方", min: 4 },
+    { id: "theme:人間関係", name: "対人関係の星読み", desc: "身近な人との距離感", min: 4 },
+    { id: "theme:健康", name: "休息と回復の星読み", desc: "体と心のリズムを整える", min: 4 }
+  ] },
+  { group: "相性", sub: "二人の星の、重なりと距離", items: [
+    { id: "pair", name: "あの人との相性", desc: "二人の元素と重なる言葉", min: 5 },
+    { id: "pessence", name: "相手の本質", desc: "その人の星を、その人だけで", min: 4 },
+    { id: "compat", name: "今日の相性", desc: "今日の星タブで読む相性", min: 1 }
+  ] },
+  { group: "読み物", sub: "星の棚から、静かな読み物", items: [
+    { id: "columns", name: "月子のコラム", desc: "星と気持ちの短い読み物", min: 3 },
+    { id: "zukan", name: "星の図鑑", desc: "星々を引ける小さな図鑑", min: 3 },
+    { id: "method", name: "星詠みとかさね星読み", desc: "読み方の考え方と約束", min: 3 }
+  ] }
+];
+function getReadMarks(){ return hyStore.get("readMarks") || {}; }
+function markRead(id){
+  if(!id) return;
+  const m = getReadMarks();
+  if(!m[id]){ m[id] = localDateKey(); hyStore.set("readMarks", m); }
+}
+function tonightPickId(){
+  const ids = [];
+  CATALOG.forEach(g => { if(!g.chips) g.items.forEach(it => ids.push(it.id)); });
+  return ids[seededIndex(`${localDateKey()}|tonight-pick`, ids.length)];
+}
+function catalogItemEl(it, from, feature){
+  const b = el("button", "cat-item" + (feature ? " cat-feature" : " cat-row"));
+  b.type = "button";
+  b.dataset.cat = it.id;
+  const main = el("span", "cat-main");
+  if(getReadMarks()[it.id]) main.appendChild(el("span", "read-star", "✦"));
+  main.appendChild(el("span", "cat-name", it.name));
+  if(it.tonight) main.appendChild(el("span", "tonight-mark", "☾ 今夜"));
+  b.appendChild(main);
+  const sub = el("span", "cat-sub");
+  sub.appendChild(el("span", "cat-desc", it.desc));
+  if(it.min) sub.appendChild(el("span", "cat-min", `約${it.min}分`));
+  b.appendChild(sub);
+  b.addEventListener("click", () => { markRead(it.id); catalogAction(it.id, from); });
+  return b;
+}
+function renderCatalog(){
+  const body = $("catalog-body");
+  if(!body) return;
+  body.replaceChildren();
+  const tonight = tonightPickId();
+  CATALOG.forEach(g => {
+    const wrap = el("div", "cat-group");
+    wrap.dataset.group = g.group;
+    wrap.appendChild(el("h3", "cat-group-title", g.group));
+    if(g.sub) wrap.appendChild(el("p", "cat-group-sub", g.sub));
+    if(g.chips){
+      const row = el("div", "cat-chips");
+      g.items.forEach(it => {
+        const c = el("button", "cat-item cat-chip");
+        c.type = "button";
+        c.dataset.cat = it.id;
+        if(getReadMarks()[it.id]) c.appendChild(el("span", "read-star", "✦"));
+        c.appendChild(el("span", "cat-name", it.name));
+        c.addEventListener("click", () => { markRead(it.id); catalogAction(it.id, "reading"); });
+        row.appendChild(c);
+      });
+      wrap.appendChild(row);
+    } else {
+      g.items.forEach((it, idx) => wrap.appendChild(catalogItemEl({ ...it, tonight: it.id === tonight }, "reading", idx === 0)));
+    }
+    body.appendChild(wrap);
+  });
+}
+function catalogAction(id, from){
+  const src = from || "reading";
+  if(id === "hearing"){ startHearing("tab"); }
+  else if(id === "last"){ const last = hyStore.get("lastResult"); if(last){ flowMode = "tab"; openResult(last); } }
+  else if(id === "essence"){ openReport("essence", null, src); }
+  else if(id === "starname"){ openStarname(src); }
+  else if(id === "ranking"){ openRanking(src); }
+  else if(id === "weekly" || id === "compat" || id === "tomorrow"){ goTab("today"); }
+  else if(id === "monthly"){ openReport("monthly", null, src); }
+  else if(id === "annual"){ openReport("annual", null, src); }
+  else if(id.indexOf("theme:") === 0){ openReport("theme", id.slice(6), src); }
+  else if(id === "pair"){ openReport("pair", null, src); }
+  else if(id === "pessence"){ openReport("pessence", null, src); }
+  else if(id === "zukan"){ openZukan(src); }
+  else if(id === "columns"){ openColumns(src); }
+  else if(id === "method"){ openMethod(src); }
+}
+
+// ===== 章立てレポート =====
+// v1.7確定調整: 章ごとの1行要約（目次と章の頭に同じ一行を置く）
+const CHAPTER_SUMMARIES = {
+  "essence|本質": "星座・干支・数秘が重なる、あなたの土台を読む章",
+  "essence|強みのかたち": "力が自然と表に出る場面と、その使い方",
+  "essence|つまずきやすい場面": "持ち味が偏って出やすい場面の見取り図",
+  "essence|力を発揮する環境": "元素から読む、力が伸びる場所の条件",
+  "essence|月子から": "重なりの中心の言葉を、月子が隣に置きます",
+  "theme:恋愛|今のテーマの流れ": "恋愛の流れを、重なりの言葉から読みます",
+  "theme:恋愛|あなたの持ち味": "恋愛で自然と表に出る、あなたの持ち味",
+  "theme:恋愛|気をつけたい偏り": "気持ちが偏りやすい場面と、その合図",
+  "theme:恋愛|時期の目安（今月・来月）": "今月と来月の、月相に沿った静かな目安",
+  "theme:恋愛|小さな一歩": "今の場所を確かめるための、小さな目印",
+  "theme:恋愛|月子から": "恋愛の星読みを、月子が静かに締めます",
+  "theme:仕事|今のテーマの流れ": "仕事の流れを、重なりの言葉から読みます",
+  "theme:仕事|あなたの持ち味": "仕事の場面で効いてくる、あなたの持ち味",
+  "theme:仕事|気をつけたい偏り": "抱え込みや急ぎすぎが出やすい場面",
+  "theme:仕事|時期の目安（今月・来月）": "今月と来月の、月相に沿った静かな目安",
+  "theme:仕事|小さな一歩": "進め方を確かめるための、小さな目印",
+  "theme:仕事|月子から": "仕事の星読みを、月子が静かに締めます",
+  "theme:お金|今のテーマの流れ": "お金の流れを、重なりの言葉から読みます",
+  "theme:お金|あなたの持ち味": "お金との付き合いで表れる、あなたの持ち味",
+  "theme:お金|気をつけたい偏り": "使い方や守り方が偏りやすい場面",
+  "theme:お金|時期の目安（今月・来月）": "今月と来月の、月相に沿った静かな目安",
+  "theme:お金|小さな一歩": "整え方を確かめるための、小さな目印",
+  "theme:お金|月子から": "金運の星読みを、月子が静かに締めます",
+  "theme:人間関係|今のテーマの流れ": "対人関係の流れを、重なりから読みます",
+  "theme:人間関係|あなたの持ち味": "人との間で自然と発揮される持ち味",
+  "theme:人間関係|気をつけたい偏り": "距離の取り方が偏りやすい場面と合図",
+  "theme:人間関係|時期の目安（今月・来月）": "今月と来月の、月相に沿った静かな目安",
+  "theme:人間関係|小さな一歩": "距離感を確かめるための、小さな目印",
+  "theme:人間関係|月子から": "対人関係の星読みを、月子が締めます",
+  "theme:健康|今のテーマの流れ": "休息と回復の流れを、重なりから読みます",
+  "theme:健康|あなたの持ち味": "リズムを整えるときに効いてくる持ち味",
+  "theme:健康|気をつけたい偏り": "無理が積み重なりやすい場面の合図",
+  "theme:健康|時期の目安（今月・来月）": "今月と来月の、月相に沿った静かな目安",
+  "theme:健康|小さな一歩": "休み方を確かめるための、小さな目印",
+  "theme:健康|月子から": "休息の星読みを、月子が静かに締めます",
+  "monthly|今月の全体像": "月相と重なりから読む、今月の景色",
+  "monthly|気持ちの流れ": "月の満ち欠けに沿う、気持ちの移ろい",
+  "monthly|対人": "身近な人との距離と、言葉の置き場",
+  "monthly|行動の目安": "節目ごとに確かめる、小さな目安の列",
+  "monthly|月相の節目": "新月と満月の日付と、その過ごし方",
+  "monthly|月子から": "今月の中心の言葉を、月子が隣に置きます",
+  "annual|今年の数字": "パーソナルイヤーの数字と、そのテーマ",
+  "annual|テーマ": "今年の中心に置かれる言葉と、その色",
+  "annual|前半・後半の流れ": "年の前半と後半で変わる、景色の移ろい",
+  "annual|月子から": "今年の目印を、月子が静かに置きます",
+  "pair|二人の元素": "二人の元素の組み合わせと、関係の温度",
+  "pair|重なるキーワード": "二人の星に共通して届いた言葉の重なり",
+  "pair|すれ違いやすい点": "行き違いが生まれやすい場面と、その理由",
+  "pair|対話のヒント": "気持ちを伝えるための、言葉の置き方",
+  "pair|月子から": "二人の重なりを、月子が静かに締めます",
+  "pessence|本質": "その人の星座・干支・数秘が重なる土台",
+  "pessence|持ち味": "その人の持ち味が自然と表に出る場面",
+  "pessence|つまずきやすい場面": "その人の偏りが出やすい場面の見取り図",
+  "pessence|月子から": "その人の星を、月子が隣から眺めます"
+};
+function chapterSummary(type, arg, h){
+  const key = (type === "theme" ? `theme:${arg}` : type) + "|" + h;
+  return CHAPTER_SUMMARIES[key] || "";
+}
+let reportReturn = "reading";
+function reportTitle(type, arg){
+  if(type === "essence") return "本質と才能";
+  if(type === "theme") return (THEME_REPORTS[arg] || {}).label || "テーマ別鑑定";
+  if(type === "monthly") return "今月の運勢";
+  if(type === "annual") return "今年のテーマ";
+  if(type === "pair") return "あの人との相性";
+  if(type === "pessence") return "相手の本質";
+  return "レポート";
+}
+function buildReport(type, arg){
+  const K = profileKasane();
+  if(!K) return null;
+  const { z, e, num } = K;
+  const seed = K.bd;
+  if(type === "essence"){
+    const numParts = numerologyText[num].split("。").filter(s => s.trim());
+    const birthYear = Number(K.bd.split("-")[0]);
+    const chapters = [
+      { h: "本質", paras: [
+        `${z.name}の象徴は「${z.key}」。${etoAnimals[e]}年の「${etoSoft[e]}」という進み方が重なり、あなたの行動の土台になっています。`,
+        `${birthYear}年生まれの干支は${etoAnimals[e]}（${e}）。${etoSoft[e]}という色が、進み方の癖として静かに重なっています。`,
+        `元素は${z.element}。${z.name}の力の出方は、この元素の色を帯びています。`,
+        `数秘${num}のテーマは「${numParts[0]}」。${numerologyText[num]}`,
+        K.blood ? `血液型のイメージ（${K.blood}型）は、${bloodText[K.blood]}この色合いも、あなたの輪郭の一部です。` : `重なりの中心にある言葉は「${K.topKw}」。${(K.kwMethods[K.topKw] || []).join("と")}が、同じ言葉に着いていました。`
+      ] },
+      { h: "強みのかたち", paras: [
+        K.personality && PERSONALITY_TYPES[K.personality] ? `${K.personality}（${PERSONALITY_TYPES[K.personality].name}）の持ち味は、${PERSONALITY_TYPES[K.personality].trait}。この力は、日常の判断の場面で静かに効いています。` : `${etoAnimals[e]}年の進み方「${etoSoft[e]}」は、仕事や日常の場面でそのまま強みになります。焦らず進める姿勢が、周囲の安心にもつながっています。`,
+        `星座と数秘が重なって届けた「${K.topKw}」は、あなたの力の使い方の軸に近い言葉です。この言葉を感じる場面で、あなたは無理なく力を出せています。`,
+        `${z.name}の支配星は${z.ruler}。力を発揮する方向は、この星の色とも重なっています。`,
+        K.personality && PERSONALITY_GROUPS[personalityGroup(K.personality)] ? `${PERSONALITY_GROUPS[personalityGroup(K.personality)].label}のグループの色も、あなたの強みの一部です。${PERSONALITY_GROUPS[personalityGroup(K.personality)].text}` : `重なった言葉は「${K.topKw}」だけではありません。${K.shared.length > 1 ? `「${K.shared[1]}」も、${(K.kwMethods[K.shared[1]] || []).join("と")}から届いていました。` : "ひとつの占いから届いた言葉も含めて、今のあなたの景色ができています。"}`
+      ] },
+      { h: "つまずきやすい場面", paras: [
+        numParts.length > 1 ? `${numParts.slice(1).join("。")}。` : `${z.name}の持ち味が強く出る場面では、周りとの歩幅がずれやすくなります。`,
+        `「${z.key}」という気持ちが急ぎすぎると、周りとの歩幅がずれやすくなります。${z.name}のあなたへの静かな合図は、「${z.soft}」。この合図が、偏りをほどく鍵になっています。`,
+        `持ち味と偏りは、同じ力の表と裏です。偏りのありかを知っていることが、持ち味を静かに使える理由にもなります。`
+      ] },
+      { h: "力を発揮する環境", paras: [
+        ELEMENT_ENV[z.element][0],
+        ELEMENT_ENV[z.element][1],
+        `環境を選ぶときの目印は、重なりの言葉「${K.topKw}」を感じられるかどうか。その感覚が、場所との相性を教えてくれます。`
+      ] },
+      { h: "月子から", tsukiko: `「${K.topKw}」という言葉は、あなたの星の重なりの中にありました。今夜は、その言葉をあなたの隣に置いておきますね。` }
+    ];
+    return { title: "本質と才能", chapters };
+  }
+  if(type === "theme"){
+    const T = THEME_REPORTS[arg] || THEME_REPORTS["自分と向き合う"] || THEME_REPORTS["仕事"];
+    const concern = arg;
+    const now = new Date();
+    const chapters = [
+      { h: "今のテーマの流れ", paras: [
+        pick(`${seed}|${concern}|flow`, T.flow),
+        ctxLine(SIGN_CTX, concern, z),
+        `重なりの中心にある「${K.topKw}」は、このテーマを読むときの軸になっています。`,
+        `「${K.topKw}」は、${(K.kwMethods[K.topKw] || []).join("と")}の${(K.kwMethods[K.topKw] || []).length}つの占いに現れていました。このテーマを考えるとき、この言葉が戻ってくる場所になります。`,
+        `このテーマは、鑑定で気持ちと一緒に読むこともできます。ここでは、星の側からだけ静かに眺める読み方をしています。`
+      ] },
+      { h: "あなたの持ち味", paras: [
+        pick(`${seed}|${concern}|strength`, T.strength),
+        ctxLine(NUM_CTX, concern, num, numParts0(num)),
+        K.personality && PERSONALITY_TYPES[K.personality] ? ctxLine(PERS_CTX, concern, PERSONALITY_TYPES[K.personality]) : `${etoAnimals[e]}年の「${etoSoft[e]}」という進み方も、このテーマでの持ち味です。`,
+        K.shared.length > 1 ? `もうひとつの重なり「${K.shared[1]}」も、あなたの持ち味の色を添えています。${(K.kwMethods[K.shared[1]] || []).join("と")}が、同じ言葉に着いていました。` : `${etoAnimals[e]}年の「${etoSoft[e]}」という進み方は、急がない場面ほど持ち味として表れます。`
+      ] },
+      { h: "気をつけたい偏り", paras: [
+        pick(`${seed}|${concern}|caution`, T.caution),
+        `「${z.key}」という気持ちが強い日ほど、偏りも強く出ます。偏りは、持ち味の裏側にありました。`,
+        `${z.name}のあなたへの静かな合図は、「${z.soft}」。偏りをほどく鍵は、この感覚のほうにありました。`,
+        `偏りに気づくことは、自分を責めることとは違います。癖のありかが分かれば、付き合い方も選べます。`
+      ] },
+      { h: "時期の目安（今月・来月）", paras: [
+        pick(`${seed}|${concern}|${now.getFullYear()}-${now.getMonth()}|this`, T.timingThis),
+        pick(`${seed}|${concern}|${now.getFullYear()}-${now.getMonth()}|next`, T.timingNext),
+        `今夜の月は${moonPhaseName(now)}。時期の流れの中でも、月はこうして静かに巡っていました。`
+      ] },
+      { h: "小さな一歩", paras: [`一歩は、テーマの流れを変えるためのものではありません。今の自分の場所を確かめるための、小さな目印です。`], lines: [
+        THEME_STEPS[concern] || THEME_STEPS["自分"],
+        pick(`${seed}|${concern}|step`, T.step),
+        pick(`${seed}|${concern}|stepex`, STEP_EXTRA)
+      ] },
+      { h: "月子から", paras: [`このテーマの星読みは、ここまでです。重なりの言葉「${K.topKw}」が、今夜の中心にありました。`], tsukiko: pick(`${seed}|${concern}|tsukiko`, T.tsukiko) }
+    ];
+    return { title: T.label, chapters };
+  }
+  if(type === "monthly"){
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth() + 1;
+    const ev = moonEventsInMonth(y, m);
+    const ym = `${y}-${String(m).padStart(2, "0")}`;
+    const actBase = seededIndex(`${seed}|${ym}|monthact`, MONTH_ACTIONS.length);
+    const acts = [0, 1, 2, 3, 4].map(k => MONTH_ACTIONS[(actBase + k) % MONTH_ACTIONS.length]);
+    const chapters = [
+      { h: "今月の全体像", paras: [
+        `${y}年${m}月。今夜の月は${moonPhaseName(now)}で、月はひと巡りの途中にあります。`,
+        pick(`${seed}|${ym}|month-overall`, MONTH_OVERALL),
+        `あなたの星の重なりの中心は「${K.topKw}」。今月の流れを読むときも、この言葉が軸になります。`,
+        `「${K.topKw}」は、${(K.kwMethods[K.topKw] || []).join("と")}から届いた言葉です。今月はこの言葉を軸に、月が巡っていました。`
+      ] },
+      { h: "気持ちの流れ", paras: [
+        pick(`${seed}|${ym}|month-feel`, MONTH_FEEL),
+        pick(`${seed}|${ym}|month-feel2`, MONTH_FEEL),
+        `${z.name}のあなたは「${z.key}」人。その気持ちの動きが、今月の波と重なっています。`,
+        `日々の流れでいえば、${pick(`${seed}|${ym}|month-daily`, dailyBank)}`
+      ] },
+      { h: "対人", paras: [
+        pick(`${seed}|${ym}|month-people`, MONTH_PEOPLE),
+        pick(`${seed}|${ym}|month-people2`, MONTH_PEOPLE),
+        `${z.element}の元素を持つあなたにとって、今月は言葉の選び方が関係の温度を決める場面が混ざっています。`,
+        `あなたの元素は${z.element}。対人の場面では、この元素の温度がそのまま表れます。`
+      ] },
+      { h: "行動の目安", paras: [`目安は、全部をこなすためのものではありません。月の節目に合わせて、ひとつずつ確かめるためのものです。`], lines: acts },
+      { h: "月相の節目", paras: [
+        `今月の新月は${m}月${ev.newMoon}日、満月は${m}月${ev.fullMoon}日です（月相の計算からの目安）。`,
+        `新月の頃は、始めることをひとつに絞る時期。満月の頃は、続けてきたことを確かめる時期として、月は巡っていました。`,
+        `新月から満月へ満ちる期間は「整えて、始める」流れ、満月から新月へ欠ける期間は「確かめて、手放す」流れとして、昔から暦の目印にされてきました。月相は、星詠みのカレンダーでも確かめられます。`
+      ] },
+      { h: "月子から", paras: [`今月のレポートは、ここまでです。「${K.topKw}」という言葉が、今月の中心にありました。`], tsukiko: pick(`${seed}|${ym}|month-tsukiko`, MONTH_TSUKIKO) }
+    ];
+    return { title: "今月の運勢", chapters };
+  }
+  if(type === "annual"){
+    const y = new Date().getFullYear();
+    const py = personalYear(K.bd, y);
+    const P = PY_TEXT[py];
+    const chapters = [
+      { h: "今年の数字", paras: [
+        `${y}年のあなたの数字は「${py}」です。この数字は、誕生月と誕生日と、${y}年の数字をすべて足して、一桁になるまで足し続けたものです。9年でひと巡りする、数秘の目印です。`,
+        P.text,
+        `巡りの${py}番目にあたる今年は、誕生日の数秘${num}（ライフパス）のテーマと重ねて読むと、色が変わります。ライフパス${num}の「${numerologyText[num].split("。")[0]}」という土台の上に、今年の数字${py}が重なっています。`,
+        `昨年の数字は「${py === 1 ? 9 : py - 1}」。巡りが移る年は、テーマの色も静かに変わります。数字は、生まれた日とその年の巡りが重なった場所に生まれます。同じ誕生日でも、年が変われば数字も変わります。`
+      ] },
+      { h: "テーマ", paras: [
+        `今年のテーマは「${P.theme}」。`,
+        `誕生日の数秘${num}のテーマ「${numerologyText[num].split("。")[0]}」と、今年の数字${py}が重なる場所に、今年の色があります。`,
+        `星の重なりの中心にある「${K.topKw}」も、今年を読むときの軸です。${z.name}の「${z.key}」という土台の上に、今年のテーマが重なっています。`,
+        `${etoAnimals[e]}年の進み方「${etoSoft[e]}」と今年のテーマが重なる場所に、今年らしい色があります。進み方の癖と、年のテーマ。その重なりが、今年の景色を作っていました。`,
+        K.personality && PERSONALITY_TYPES[K.personality] ? `${K.personality}（${PERSONALITY_TYPES[K.personality].name}）の進み方も、今年のテーマの色を添えています。${PERSONALITY_TYPES[K.personality].hint}。` : `${z.name}の土台「${z.key}」という気持ちも、今年のテーマの色を添えています。`
+      ] },
+      { h: "前半・後半の流れ", paras: [P.first, P.second, `年の真ん中では、テーマの手応えを一度確かめる時期が巡ります。前半に整えたことが、後半の景色を決めていました。年の流れは、月ごとの積み重ねでできています。`, `月ごとの詳しい流れは「今月の運勢」のレポートで、月相の節目と一緒に、静かに読めます。`] },
+      { h: "月子から", paras: [`今年のレポートは、ここまでです。「${P.theme}」と「${K.topKw}」が、今年の中心にありました。`, `一年は長い時間です。テーマは、毎日意識するためのものではなく、振り返るときの目印として置いておくものです。`], tsukiko: pick(`${seed}|${y}|annual-tsukiko`, ANNUAL_TSUKIKO) }
+    ];
+    return { title: "今年のテーマ", chapters };
+  }
+  if(type === "pessence"){
+    const partner = getPartner();
+    const [py2, pm2, pd2] = partner.birthday.split("-").map(Number);
+    const poz = getZodiac(pm2, pd2), poe = getEto(py2), ponum = getNum(py2, pm2, pd2);
+    const who = partner.name ? partner.name + "さん" : "その人";
+    const chapters = [
+      { h: "本質", paras: [
+        `${who}は、${partner.relation}として登録されている人です。星の並びは、${poz.name}（${poz.element}の元素）、${etoAnimals[poe]}年生まれ、数秘${ponum}。`,
+        `大切にしがちなのは「${poz.key}」ことです。${poz.name}の土台は、この気持ちの動きにあります。`,
+        `数秘${ponum}のテーマは「${numParts0(ponum)}」。${numerologyText[ponum]}`
+      ] },
+      { h: "持ち味", paras: [
+        `${etoAnimals[poe]}年の進み方「${etoSoft[poe]}」が、その人の持ち味の色です。`,
+        `強みは、${ETO_DETAIL[poe].strength}。日常の場面では、この力が静かに表れます。`,
+        `${poz.element}の元素の温度も、その人の持ち味の一部です。${ZUKAN_ELEMENT_INFO[poz.element].strength}という色が、場の空気に表れます。`
+      ] },
+      { h: "つまずきやすい場面", paras: [
+        `${ETO_DETAIL[poe].stumble}。持ち味と偏りは、同じ力の表と裏です。`,
+        `「${poz.key}」という気持ちが強く出る場面では、周りとの歩幅がずれやすくなります。`,
+        `その人への静かな合図は「${poz.soft}」。この合図が、偏りをほどく鍵になっています。`
+      ] },
+      { h: "月子から", paras: [`${who}のレポートは、ここまでです。その人の星は、その人の場所で光っていました。`], tsukiko: `${who}の星を、今夜は隣から静かに眺めました。見えた景色は、その人のものとして置いておきますね。` }
+    ];
+    return { title: "相手の本質", chapters };
+  }
+  if(type === "pair"){
+    const partner = getPartner();
+    const [oy, om, od] = partner.birthday.split("-").map(Number);
+    const oz = getZodiac(om, od);
+    const frame = relationshipFrame(partner.relation);
+    const plines = partnerLines(frame, z, oz, partner.name);
+    const pk = pairKeywords(z, oz);
+    const pname = partner.name ? partner.name + "さん" : "あの人";
+    const chapters = [
+      { h: "二人の元素", paras: [plines[0], plines[1], `あなたは${z.name}（${z.element}の元素）、${pname}は${oz.name}（${oz.element}の元素）。二人の星の並びが、このレポートの土台です。`] },
+      { h: "重なるキーワード", paras: [
+        `二人の元素から届いたキーワードは「${pk[0]}」と「${pk[1]}」。`,
+        `この二つの言葉は、二人の関係の景色を表しています。あなたの${z.element}と、${pname}の${oz.element}が重なる場所に、この言葉がありました。`,
+        `あなたの元素${z.element}からは「${KW_ZODIAC[z.element][0]}」、${pname}の元素${oz.element}からは「${KW_ZODIAC[oz.element][0]}」が届いていました。届いた言葉が重なるほど、二人の間で共有できる景色が増えていきます。`,
+        `キーワードは、二人の関係を決める言葉ではありません。会話の入口として使える、静かな目印です。`
+      ] },
+      { h: "すれ違いやすい点", paras: [
+        PAIR_FRICTION[oz.element],
+        `${pname}への静かな合図は「${oz.soft}」、あなたへの合図は「${z.soft}」。この合図の違いを知っていることが、すれ違いを小さくします。`,
+        `すれ違いは、悪意ではなく、速度と順番の違いから生まれることが多い組み合わせです。違いを欠点とせず、翻訳し合うことが鍵になります。`
+      ] },
+      { h: "対話のヒント", paras: [
+        PAIR_TALK[seededIndex(`${seed}|${partner.birthday}|pairtalk`, PAIR_TALK.length)],
+        PAIR_TALK[(seededIndex(`${seed}|${partner.birthday}|pairtalk`, PAIR_TALK.length) + 1) % PAIR_TALK.length],
+        plines[2],
+        `対話は、大きな話し合いだけではありません。短い言葉の積み重ねが、二人の景色を少しずつ変えていました。`
+      ] },
+      { h: "月子から", paras: [`二人のレポートは、ここまでです。重なりの言葉「${pk[0]}」と「${pk[1]}」が、今夜の中心にありました。`], tsukiko: pick(`${seed}|${partner.birthday}|pair-tsukiko`, PAIR_TSUKIKO) }
+    ];
+    return { title: "あの人との相性", chapters };
+  }
+  return null;
+}
+function numParts0(num){ return numerologyText[num].split("。")[0]; }
+const STEP_EXTRA = [
+  "一歩は小さくて十分です。今夜のうちに、最初の一手だけを置いておく",
+  "できたかどうかは、明日の自分に確かめてもらう形で置いておく",
+  "一歩の先にある景色は、進んでから確かめるものでもあります",
+  "今夜の一歩は、誰かに見せるためのものではなく、自分のためのもの",
+  "置いた一歩は、来週の自分への小さな手紙になります"
+];
+function renderReportPrompt(body, kind){
+  const box = el("div", "prompt-box");
+  if(kind === "partner"){
+    box.appendChild(el("p", "", "このレポートには、相手の登録が必要です。関係（恋人・親・友人など）を選んで、相手の誕生日を登録すると、二人の星の重なりが読めるようになります。"));
+    const b1 = el("button", "primary", "相手を登録する（マイページへ）");
+    b1.type = "button";
+    b1.addEventListener("click", () => goTab("mypage"));
+    box.appendChild(b1);
+  } else {
+    box.appendChild(el("p", "", "このレポートには、あなたの誕生日が必要です。鑑定で誕生日を教えていただくか、マイページで登録すると、あなたの星からレポートが作られます。"));
+    const b1 = el("button", "primary", "鑑定をはじめる");
+    b1.type = "button";
+    b1.addEventListener("click", () => startHearing("tab"));
+    box.appendChild(b1);
+    const b2 = el("button", "ghost", "マイページで誕生日を登録する");
+    b2.type = "button";
+    b2.style.marginTop = "10px";
+    b2.addEventListener("click", () => goTab("mypage"));
+    box.appendChild(b2);
+  }
+  body.appendChild(box);
+}
+function openReport(type, arg, from){
+  reportReturn = from || "reading";
+  $("report-title").textContent = reportTitle(type, arg);
+  const toc = $("report-toc"), body = $("report-body");
+  toc.replaceChildren(); body.replaceChildren();
+  const pz = profileZodiac();
+  if(!pz){
+    $("report-toc-wrap").classList.add("hidden");
+    renderReportPrompt(body, "profile");
+    showScreen("screen-report");
+    return;
+  }
+  if((type === "pair" || type === "pessence") && !getPartner().birthday){
+    $("report-toc-wrap").classList.add("hidden");
+    renderReportPrompt(body, "partner");
+    showScreen("screen-report");
+    return;
+  }
+  const rep = buildReport(type, arg);
+  if(!rep){
+    $("report-toc-wrap").classList.add("hidden");
+    renderReportPrompt(body, "profile");
+    showScreen("screen-report");
+    return;
+  }
+  $("report-toc-wrap").classList.remove("hidden");
+  rep.chapters.forEach((ch, i) => {
+    const sum = chapterSummary(type, arg, ch.h);
+    const li = el("li", "");
+    li.appendChild(document.createTextNode(`第${i + 1}章 ${ch.h}`));
+    if(sum) li.appendChild(el("span", "toc-sum", sum));
+    li.addEventListener("click", () => {
+      const t = document.getElementById(`report-ch-${i}`);
+      if(t){ try { t.scrollIntoView(); } catch {} }
+    });
+    toc.appendChild(li);
+    const sec = el("div", "report-chapter");
+    sec.id = `report-ch-${i}`;
+    sec.dataset.chapter = ch.h;
+    sec.appendChild(el("h3", "", `✦ ${ch.h} ✦`));
+    if(sum) sec.appendChild(el("p", "report-ch-sum", sum));
+    (ch.paras || []).forEach(t => sec.appendChild(el("p", "", t)));
+    if(ch.lines && ch.lines.length){
+      const ul = el("ul", "short-lines");
+      ch.lines.forEach(t => ul.appendChild(el("li", "", t)));
+      sec.appendChild(ul);
+    }
+    if(ch.tsukiko) sec.appendChild(tsukikoBlock(ch.tsukiko));
+    body.appendChild(sec);
+  });
+  showScreen("screen-report");
+}
+
+// ===== 今日の運勢ランキング画面 =====
+let rankingReturn = "reading";
+function rankRowEl(r, mine, clickable){
+  const row = el(clickable ? "button" : "div", "rank-row" + (mine ? " mine" : ""));
+  if(clickable) row.type = "button";
+  row.appendChild(el("span", "rank-num", `${r.rank}位`));
+  row.appendChild(el("span", "rank-sign", `${ZODIAC_GLYPHS[r.i]} ${r.z.name}`));
+  row.appendChild(el("span", "rank-line", r.line));
+  row.appendChild(el("span", "rank-score", `${r.score}`));
+  return row;
+}
+function showRankDetail(r){
+  const box = $("ranking-detail");
+  box.replaceChildren();
+  const det = rankingDetailFor(localDateKey(), r.z.name);
+  const d = el("div", "rank-detail-box");
+  d.dataset.sign = r.z.name;
+  d.appendChild(el("p", "", `${r.z.name}の今夜の灯り`)).style.cssText = "color:var(--gold);margin-top:0;";
+  d.appendChild(el("p", "", `灯りの色：${det.color}`));
+  d.appendChild(el("p", "", `小さな灯り：${det.action}`));
+  d.appendChild(el("p", "", `今夜の言葉：「${det.word}」`));
+  box.appendChild(d);
+}
+function renderRanking(){
+  const dk = localDateKey();
+  const now = new Date();
+  $("ranking-date").textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日｜12星座の今日の流れ`;
+  const body = $("ranking-body");
+  body.replaceChildren();
+  const pz = profileZodiac();
+  rankingFor(dk).forEach(r => {
+    const row = rankRowEl(r, !!(pz && pz.z.name === r.z.name), true);
+    if(r.rank >= 10 && RANK_CAPTIONS[r.rank]) row.appendChild(el("span", "rank-caption", RANK_CAPTIONS[r.rank]));
+    row.addEventListener("click", () => showRankDetail(r));
+    body.appendChild(row);
+  });
+  $("ranking-detail").replaceChildren();
+}
+function openRanking(from){
+  rankingReturn = from || "reading";
+  renderRanking();
+  showScreen("screen-ranking");
+}
+
+// ===== 月子のコラム画面 =====
+let columnsReturn = "reading";
+function columnItemEl(idx, from){
+  const c = COLUMNS[idx];
+  const b = el("button", "cat-item");
+  b.type = "button";
+  b.dataset.column = String(idx);
+  b.appendChild(el("span", "cat-name", c.title));
+  b.appendChild(el("span", "cat-desc", c.paras[0].slice(0, 42) + "…"));
+  b.addEventListener("click", () => openColumn(idx));
+  return b;
+}
+function renderColumns(){
+  const top = $("columns-today");
+  top.replaceChildren();
+  const t = columnOfToday();
+  top.appendChild(el("p", "disclaimer", "今日のコラム")).style.margin = "0 0 4px";
+  top.appendChild(columnItemEl(t.idx, columnsReturn));
+  const list = $("columns-list");
+  list.replaceChildren();
+  const wrap = el("div", "cat-group");
+  wrap.appendChild(el("h3", "cat-group-title", "これまでのコラム"));
+  COLUMNS.forEach((c, idx) => { if(idx !== t.idx) wrap.appendChild(columnItemEl(idx, columnsReturn)); });
+  list.appendChild(wrap);
+}
+function openColumns(from){
+  columnsReturn = from || "reading";
+  renderColumns();
+  showScreen("screen-columns");
+}
+function openColumn(idx){
+  const c = COLUMNS[idx];
+  if(!c) return;
+  $("column-title").textContent = c.title;
+  const body = $("column-body");
+  body.replaceChildren();
+  c.paras.forEach(t => body.appendChild(el("p", "", t)));
+  showScreen("screen-column");
+}
+
+// ===== あなたの星の名前 =====
+let starnameReturn = "reading";
+function openStarname(from){
+  starnameReturn = from || "reading";
+  const body = $("starname-body");
+  body.replaceChildren();
+  const pz = profileZodiac();
+  if(!pz){
+    renderReportPrompt(body, "profile");
+    showScreen("screen-starname");
+    return;
+  }
+  const prof = getProfile();
+  const star = starNameFor(pz.z, pz.num);
+  body.appendChild(starCardElement({ userName: prof.name, starName: star, birthday: pz.bd, z: pz.z, e: pz.e, num: pz.num, blood: prof.blood, personality: prof.personality }, null));
+  const story = el("div", "");
+  story.style.marginTop = "18px";
+  const p1 = el("p", "", `「${star}」という名前は、二つの星の重なりから生まれました。`);
+  p1.style.lineHeight = "1.9";
+  const p2 = el("p", "", `前半の「${LP_PREFIX[pz.num] || ""}」は、数秘${pz.num}のテーマ「${numerologyText[pz.num].split("。")[0]}」から来た言葉です。あなたの進み方の軸が、名前の前半に残っています。`);
+  p2.style.lineHeight = "1.9";
+  const idx = zodiacs.indexOf(pz.z);
+  const p3 = el("p", "", `後半の「${SIGN_NOUN[idx < 0 ? 0 : idx]}」は、${pz.z.name}の象徴です。${pz.z.name}のあなたは「${pz.z.key}」人。その姿が、名前の後ろ半分に重なっています。`);
+  p3.style.lineHeight = "1.9";
+  story.appendChild(p1); story.appendChild(p2); story.appendChild(p3);
+  body.appendChild(story);
+  const shareBtn = el("button", "primary", "☾ 星のカードを保存・シェア");
+  shareBtn.type = "button";
+  shareBtn.style.cssText = "max-width:320px;margin:16px auto 0;";
+  shareBtn.addEventListener("click", () => shareStarCard(star));
+  body.appendChild(shareBtn);
+  showScreen("screen-starname");
+}
+
+// ===== ホーム拡充（おすすめ／ランキング予告／今日のコラム） =====
+const RECOMMEND = [
+  { id: "ranking", name: "今日の運勢ランキング", desc: "12星座の今日の流れを、順位で比べます" },
+  { id: "monthly", name: "今月の運勢", desc: "月相の節目まで読む、今月のレポート" },
+  { id: "essence", name: "本質と才能", desc: "あなたの土台と、力の発揮のしかた" },
+  { id: "theme:恋愛", name: "恋愛の星読み", desc: "あの人との距離と、気持ちの置き場所" },
+  { id: "theme:仕事", name: "仕事の星読み", desc: "進め方の軸と、負担の分け方" },
+  { id: "pair", name: "あの人との相性", desc: "二人の元素と、重なるキーワード" },
+  { id: "annual", name: "今年のテーマ", desc: "今年の数字から読む、一年のテーマ" },
+  { id: "columns", name: "月子のコラム", desc: "星と気持ちにまつわる、短い読み物" }
+];
+function renderHomeExtra(){
+  // 今夜のおすすめ（日替わりで1件だけ）
+  const rec = $("home-recommend");
+  if(rec){
+    rec.replaceChildren();
+    const pick1 = RECOMMEND[seededIndex(`${localDateKey()}|recommend`, RECOMMEND.length)];
+    rec.appendChild(catalogItemEl(pick1, "home", true));
+  }
+  // ランキング予告（1行のリンク）
+  const rk = $("home-ranking");
+  if(rk){
+    rk.replaceChildren();
+    const rows = rankingFor(localDateKey());
+    const pz = profileZodiac();
+    if(pz){
+      const mine = rows.find(r => r.z.name === pz.z.name);
+      rk.textContent = mine ? `今日の運勢ランキング ─ あなたは${mine.rank}位` : "今日の運勢ランキング";
+    } else {
+      rk.textContent = "今日の運勢ランキング ─ 12星座の今日の流れ";
+    }
+  }
+  // 今日のコラム
+  const col = $("home-column");
+  if(col){
+    col.replaceChildren();
+    const t = columnOfToday();
+    const p = el("p", "", t.col.paras[0].slice(0, 60) + "…");
+    p.style.cssText = "line-height:1.85;margin:0 0 4px;";
+    col.appendChild(el("p", "", t.col.title)).style.cssText = "color:var(--gold);margin:0 0 6px;";
+    col.appendChild(p);
+    col.appendChild(columnItemEl(t.idx, "home"));
+  }
+}
+
+// ===== 今日の星タブ: 今月の運勢サマリー =====
+function monthlySummary(){
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth() + 1;
+  const ev = moonEventsInMonth(y, m);
+  const pz = profileZodiac();
+  const seed = pz ? pz.bd : "guest";
+  const ym = `${y}-${String(m).padStart(2, "0")}`;
+  return [
+    `${y}年${m}月の全体像：${pick(`${seed}|${ym}|month-overall`, MONTH_OVERALL)}`,
+    `気持ちの流れ：${pick(`${seed}|${ym}|month-feel`, MONTH_FEEL)}`,
+    `月相の節目：新月は${m}月${ev.newMoon}日、満月は${m}月${ev.fullMoon}日です。今夜の月は${moonPhaseName(now)}。`
+  ];
+}
+function renderTodayMonthly(){
+  const box = $("today-monthly");
+  if(!box) return;
+  box.replaceChildren();
+  monthlySummary().forEach(t => {
+    const p = el("p", "", t);
+    p.style.lineHeight = "1.85";
+    box.appendChild(p);
+  });
+}
+
+
+// ===== v1.7相談反映: 干支・血液型の増量バンク =====
+const ETO_DETAIL = {
+  "子": {strength: "機転が利き、場の変化を早く察知する力があります", stumble: "先を急ぐあまり、確かめる手順を飛ばしやすい面もあります"},
+  "丑": {strength: "粘り強く、一度決めたことを丁寧に続ける力があります", stumble: "抱えたものを手放す判断が、少し遅れやすい面もあります"},
+  "寅": {strength: "人を惹きつける明るさと、場を動かす推進力があります", stumble: "勢いが先に立ち、細部が後回しになりやすい面もあります"},
+  "卯": {strength: "場の空気を読み、相手の気持ちに寄り添う力があります", stumble: "気を遣いすぎて、自分の希望を後ろに置きやすい面もあります"},
+  "辰": {strength: "大きな流れを掴み、物事を動かすスケール感があります", stumble: "理想が大きい分、足元の小さな手順が疎かになりやすい面もあります"},
+  "巳": {strength: "観察が鋭く、本質を見抜く直感があります", stumble: "考えを内に留め、周りに伝わるまで時間がかかりやすい面もあります"},
+  "午": {strength: "行動が速く、周囲まで明るくする勢いがあります", stumble: "熱が上がる分、途中で息切れしやすい面もあります"},
+  "未": {strength: "調和を生む穏やかさと、人の間に立つ力があります", stumble: "波風を避けるあまり、決断が先送りになりやすい面もあります"},
+  "申": {strength: "状況への適応が速く、工夫で切り抜ける力があります", stumble: "器用さが散らかり、ひとつに絞るのが遅れやすい面もあります"},
+  "酉": {strength: "仕上げの精度が高く、細部まで整える力があります", stumble: "完璧を求める分、自分の基準で疲れやすい面もあります"},
+  "戌": {strength: "誠実さが信頼を生み、守るべきものを守る力があります", stumble: "責任感が強く、頼まれごとを断りにくい面もあります"},
+  "亥": {strength: "真っ直ぐに進む集中力と、純粋な推進力があります", stumble: "一直線な分、寄り道の情報を取りこぼしやすい面もあります"}
+};
+const BLOOD_DETAIL = {
+  "A": {strength: "段取りを整え、約束を丁寧に守る確かさ", relation: "相手の様子を見てから言葉を選ぶ、静かな気配りの関わり方"},
+  "B": {strength: "発想の自由さと、自分のペースを作る力", relation: "率直な言葉で場を軽くする、距離の詰め方が自然な関わり方"},
+  "O": {strength: "場を引っ張る行動力と、おおらかに包む力", relation: "面倒見の良さが表に出る、温かい関わり方"},
+  "AB": {strength: "立場を切り替えて見られる、客観的な視点", relation: "一歩引いた場所から、相手の本音を静かに読む関わり方"}
+};
+
+// ===== v1.7相談反映A: 今夜の星便り =====
+// パーソナルデーの算出ルール: 誕生月・誕生日の数字と、対象日の年月日の数字をすべて足し、
+// 1〜9になるまで一桁化する（数秘のパーソナルデーと同じ方式）。
+function personalDayFor(birthday, date){
+  const parts = String(birthday).split("-").map(Number);
+  const bm = parts[1] || 0, bd = parts[2] || 0;
+  const digits = `${bm}${bd}${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+  let sum = [...digits].reduce((a, c) => a + Number(c), 0);
+  while(sum > 9) sum = [...String(sum)].reduce((a, c) => a + Number(c), 0);
+  return sum || 9;
+}
+const PERSONAL_DAY_LINES = {
+  1: ["始める力の色が濃い日。最初の一手が、静かに定まります。", "自分の意思が輪郭を持つ日。選ぶことが、景色を変えていました。", "新しいページの端が見える日。急がず開く流れです。"],
+  2: ["人との間の空気がやわらぐ日。聞くことが力になります。", "寄り添う感覚が冴える日。短い言葉が橋になっていました。", "バランスを探る日。どちらにも寄りすぎない場所があります。"],
+  3: ["言葉に彩りが出る日。表現することが流れを作ります。", "発想が軽く広がる日。メモに残すと形になります。", "小さな表現が場を温める日。完璧を待たない色です。"],
+  4: ["土台を確かめる日。整えた分だけ、静けさが増します。", "段取りの色が濃い日。続けられる形を探す流れです。", "足元を丁寧に見る日。積み重ねが支えになっていました。"],
+  5: ["変化の風が通る日。試すことが景色を広げます。", "動きの中で答えが見つかる日。軸は手元にあります。", "新しい経験に目が向く日。寄り道にも発見がありました。"],
+  6: ["身近な人を思う色の日。支えることも、支えられることも。", "居場所を整える日。温かさが静かに育ちます。", "責任と優しさが並ぶ日。自分の分も置いておけます。"],
+  7: ["深く考える色の日。静かな時間が答えを運びます。", "表面の奥を見る日。ひとりの時間が力になります。", "気づきが静かに届く日。得たものを一つ、言葉にできます。"],
+  8: ["形にする力が冴える日。積み重ねが実を結ぶ色です。", "目標との距離が見える日。一段ずつの流れです。", "現実を動かす手応えの日。結果より過程も残ります。"],
+  9: ["巡りの大きな色の日。経験が意味を持ち始めます。", "手放すものと残すものが見える日。余白が育ちます。", "誰かのために動ける日。自分の歩幅も忘れずに。"]
+};
+const LETTER_TSUKIKO = [
+  "星便りは、その日の空の小さな記録です。今夜も、静かに巡っていました。",
+  "便りの言葉は、決めるためのものではありません。眺めるためのものです。",
+  "今日の星は、あなたの隣の席に置いておきますね。",
+  "空の記録は、積み重なるほど景色が見えてきます。今夜は、その一枚です。"
+];
+function dailyLetterFor(date){
+  const dk = localDateKey(date);
+  const lines = [];
+  const pz = profileZodiac();
+  if(pz){
+    const pd = personalDayFor(pz.bd, date);
+    lines.push(`パーソナルデーは「${pd}」。${PERSONAL_DAY_LINES[pd][seededIndex(`${pz.bd}|${dk}|pday`, PERSONAL_DAY_LINES[pd].length)]}`);
+    const K = profileKasane();
+    if(K && K.topKw) lines.push(`${pz.z.name}のあなたの星の重なりでは、「${K.topKw}」が中心にあります。今日の星にも、その言葉が静かに重なっています。`);
+  } else {
+    lines.push(`今夜の月は${moonPhaseName(date)}。月の巡りが、今日の星便りの軸になります。`);
+    lines.push("誕生日を登録すると、あなたの数字と星の重なりで綴る便りになります。");
+  }
+  const yst = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
+  const yEntry = getReflections()[localDateKey(yst)];
+  if(yEntry && yEntry.weather){
+    const w = WEATHERS.find(x => x.id === yEntry.weather);
+    if(w) lines.push(`昨日の振り返りは「${w.label}」の気分でしたね。その天気も、今日の空に静かにつながっています。`);
+  }
+  return lines;
+}
+function renderLetterInto(box, date, preview){
+  if(!box) return;
+  box.replaceChildren();
+  const lines = dailyLetterFor(date);
+  const tsukiko = tsukikoBlock(LETTER_TSUKIKO[seededIndex(`${localDateKey(date)}|letter-tsukiko`, LETTER_TSUKIKO.length)]);
+  if(preview && lines.length > 2){
+    lines.slice(0, 2).forEach(t => {
+      const p = el("p", "", t);
+      p.style.lineHeight = "1.85";
+      box.appendChild(p);
+    });
+    const more = el("div", "letter-more hidden");
+    lines.slice(2).forEach(t => {
+      const p = el("p", "", t);
+      p.style.lineHeight = "1.85";
+      more.appendChild(p);
+    });
+    more.appendChild(tsukiko);
+    box.appendChild(more);
+  } else {
+    lines.forEach(t => {
+      const p = el("p", "", t);
+      p.style.lineHeight = "1.85";
+      box.appendChild(p);
+    });
+    box.appendChild(tsukiko);
+  }
+}
+
+// ===== v1.7相談反映G: 明日の運勢 =====
+function renderTomorrow(){
+  const box = $("today-tomorrow");
+  if(!box) return;
+  box.replaceChildren();
+  const now = new Date();
+  const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const dk = localDateKey(tmr);
+  const pz = profileZodiac();
+  const seedBase = pz ? pz.bd : "guest";
+  const head = el("p", "", `${tmr.getFullYear()}年${tmr.getMonth() + 1}月${tmr.getDate()}日｜${moonPhaseName(tmr)}`);
+  head.style.cssText = "color:var(--gold);margin-top:0;";
+  box.appendChild(head);
+  const p = el("p", "", dailyBank[seededIndex(`${seedBase}|${dk}|daily`, dailyBank.length)]);
+  p.style.lineHeight = "1.85";
+  box.appendChild(p);
+}
+
+// ===== v1.7相談反映B: 星の記録帳（マイページ） =====
+const MONTH_NOTE_LINES = {
+  "晴れ": "明るい日の記録が、今月の空の中心にありました。",
+  "晴れ時々くもり": "穏やかな日の記録が、今月の中心にありました。",
+  "くもり": "曇りの日の記録も、静かな観測として残っています。",
+  "雨": "雨の日の記録が重なった月。記録を続けたこと自体が、今月の星です。",
+  "雷雨": "揺れる日の記録がある月でした。その揺れも、空の記録の一部です。"
+};
+function currentMonthNote(){
+  const now = new Date();
+  const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-`;
+  const entries = Object.entries(getReflections()).filter(([k, v]) => k.startsWith(prefix) && v && v.weather);
+  if(!entries.length) return null;
+  const freq = {};
+  entries.forEach(([, v]) => { freq[v.weather] = (freq[v.weather] || 0) + 1; });
+  const topId = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0];
+  const wTop = WEATHERS.find(x => x.id === topId);
+  return { days: entries.length, weatherId: topId, weatherLabel: wTop ? wTop.label : topId, line: MONTH_NOTE_LINES[topId] || "その歩みが、今月の星を照らしています。" };
+}
+function renderMpRecord(){
+  const box = $("mp-record");
+  if(!box) return;
+  box.replaceChildren();
+  box.appendChild(el("p", "", "言葉コレクション")).style.cssText = "color:var(--gold);margin:0 0 6px;";
+  const log = hyStore.get("quoteLog") || [];
+  if(log.length){
+    box.appendChild(el("p", "disclaimer", `これまで ${log.length} 件の言葉が集まっています。`));
+    log.slice(-10).reverse().forEach(en => {
+      const row = el("p", "mp-quote-row");
+      row.appendChild(el("span", "q-date", en.date));
+      row.appendChild(document.createTextNode(`「${en.quote}」`));
+      box.appendChild(row);
+    });
+  } else {
+    box.appendChild(el("p", "", "鑑定を受けると、今夜の星のことばがここに集まります。")).style.lineHeight = "1.8";
+  }
+  const note = currentMonthNote();
+  if(note){
+    const sub = el("p", "", "今月の月子ノート");
+    sub.style.cssText = "color:var(--gold);margin:16px 0 6px;";
+    box.appendChild(sub);
+    box.appendChild(el("p", "", `今月は${note.days}日、振り返りを残しました。いちばん多かったのは「${note.weatherLabel}」の気分。`)).style.lineHeight = "1.85";
+    box.appendChild(tsukikoBlock(note.line));
+  }
+  // 鑑定履歴: 保存済みの前回の結果があるときだけ、記録帳から読み返せる
+  const last = hyStore.get("lastResult");
+  if(last){
+    const h = el("button", "mp-history-row");
+    h.type = "button";
+    h.dataset.history = "last";
+    h.appendChild(el("span", "cat-name", "鑑定履歴 — 前回の結果を見る"));
+    h.appendChild(el("span", "cat-desc", "前回の鑑定結果を、もう一度読み返せます"));
+    h.addEventListener("click", () => { flowMode = "tab"; openResult(last); });
+    box.appendChild(h);
+  }
+  // 星の図鑑で出会った星の数
+  const seen = hyStore.get("zukanSeen") || [];
+  box.appendChild(el("p", "disclaimer", `星の図鑑 ─ 53のうち${seen.length}の星に出会いました。`)).style.marginTop = "12px";
+}
+
+// ===== v1.7相談反映H: ランキング下位の静かなキャプション =====
+const RANK_CAPTIONS = {
+  10: "静かな星が寄り添う日。休息も、流れのうちです",
+  11: "休む星が近い日。温かい飲み物が似合う流れです",
+  12: "休息の星が近い日。今夜は早めに休む空です"
+};
+
+
+// ===== v1.7相談反映C: 星の図鑑 =====
+const ZUKAN_SIGN_PARA = [
+  "黄道十二星座の最初に置かれる星座で、春の始まりと結びつけられてきました。象徴は羊の角と、まっすぐに進む勢い。星詠みでは火の元素に属し、始める力の色として読みます。",
+  "春の盛りの星座で、大地に根を張る牛が象徴です。五感と心地よさを大切にする色を持ちます。星詠みでは地の元素に属し、育てる力として読みます。",
+  "双子の兄弟が並ぶ星座で、言葉と情報の行き来を象徴します。好奇心が二つの方向に広がる色を持ちます。星詠みでは風の元素に属し、つなぐ力として読みます。",
+  "夏の始まりの星座で、甲羅に大切なものを守る蟹が象徴です。身近な人との結びつきを大切にする色を持ちます。星詠みでは水の元素に属し、守る力として読みます。",
+  "夏の盛りの星座で、百獣の王ライオンが象徴です。自分の光をまっすぐに表す色を持ちます。星詠みでは火の元素に属し、輝く力として読みます。",
+  "実りの穂を持つ乙女が象徴の星座で、整えることと実務の色を持ちます。細部を見る目の確かさが持ち味です。星詠みでは地の元素に属し、整える力として読みます。",
+  "秋の始まりの星座で、釣り合いを取る天秤が象徴です。人との間の美しいバランスを探す色を持ちます。星詠みでは風の元素に属し、調える力として読みます。",
+  "秋の深まりの星座で、尾に針を持つ蠍が象徴です。物事の奥深くまで潜る集中の色を持ちます。星詠みでは水の元素に属し、深める力として読みます。",
+  "弓を引く人馬が象徴の星座で、遠くの的を見据える色を持ちます。自由と探求の広がりが持ち味です。星詠みでは火の元素に属し、目指す力として読みます。",
+  "冬の始まりの星座で、山を登る山羊が象徴です。一段ずつ積み上げる粘りの色を持ちます。星詠みでは地の元素に属し、築く力として読みます。",
+  "水を注ぐ人が象徴の星座で、既存の枠を静かに更新する色を持ちます。独自の視点と仕組みへの関心が持ち味です。星詠みでは風の元素に属し、編み直す力として読みます。",
+  "二匹の魚が結ばれる星座で、境界の溶ける感覚を象徴します。感受性の豊かさと、夢の色を持ちます。星詠みでは水の元素に属し、感じ取る力として読みます。"
+];
+const ZUKAN_ETO_PARA = {
+  "子": "十二支の最初に置かれる動物で、蓄えることと機転の象徴です。暦の巡りでは、新しい始まりの場所を受け持ちます。星詠みでは、機会を察知する速さの色として読みます。",
+  "丑": "十二支の二番目で、大地を耕す牛は忍耐と蓄積の象徴です。ゆっくりでも止まらない歩みが持ち味とされます。星詠みでは、丁寧に続ける力の色として読みます。",
+  "寅": "十二支の三番目で、虎は勇気と存在感の象徴です。場に立つときの華やかさが持ち味とされます。星詠みでは、人を惹きつける推進力の色として読みます。",
+  "卯": "十二支の四番目で、兎は穏やかさと跳躍の象徴です。争いを避け、空気を読む繊細さが持ち味とされます。星詠みでは、寄り添う力の色として読みます。",
+  "辰": "十二支で唯一、空想上の動物とされるのが龍です。大きな運気の流れそのものの象徴とされてきました。星詠みでは、流れを掴むスケール感の色として読みます。",
+  "巳": "十二支の六番目で、蛇は再生と知恵の象徴です。脱皮を繰り返す姿が、静かな変化の色とされてきました。星詠みでは、直感の鋭さの色として読みます。",
+  "午": "十二支の七番目で、馬は疾走と自由の象徴です。南の空と結びつき、勢いの色が強いとされます。星詠みでは、明るく前へ進む力の色として読みます。",
+  "未": "十二支の八番目で、羊は群れと穏やかさの象徴です。人と人の間をやわらげる色が持ち味とされます。星詠みでは、調和を大切にする力の色として読みます。",
+  "申": "十二支の九番目で、猿は知恵と器用さの象徴です。状況に合わせて動く柔軟さが持ち味とされます。星詠みでは、工夫で切り抜ける力の色として読みます。",
+  "酉": "十二支の十番目で、鶏は朝を告げる鳥として、区切りと仕上げの象徴です。細部への目の細かさが持ち味とされます。星詠みでは、整えて締める力の色として読みます。",
+  "戌": "十二支の十一番目で、犬は誠実さと守りの象徴です。寄り添い続ける姿勢が信頼の色とされてきました。星詠みでは、守りを固める力の色として読みます。",
+  "亥": "十二支の最後で、猪は真っ直ぐに駆ける勢いの象徴です。迷いの少なさと純粋さが持ち味とされます。星詠みでは、流れに乗る推進力の色として読みます。"
+};
+const ZUKAN_NUM_PARA = {
+  1: "数の並びの最初に立つ数字で、自立と開始を象徴します。星詠みでは、あなたの星の名前の前半の言葉もこの数字が受け持ちます。",
+  2: "二つのものが向かい合う数字で、協調と受容を象徴します。間の場所に立つことの多い数字です。",
+  3: "表現の数字として知られ、言葉と創造を象徴します。未完成を許す軽さが、この数字の色です。",
+  4: "四角の安定を思わせる数字で、構築と継続を象徴します。土台作りの数字です。",
+  5: "中心から動く数字で、変化と自由を象徴します。経験の幅を広げる色を持ちます。",
+  6: "調和の数字として知られ、愛情と責任を象徴します。居場所を育てる色です。",
+  7: "探求の数字で、洞察と内省を象徴します。静かな時間と相性のよい数字です。",
+  8: "循環と実現の数字で、成果と達成を象徴します。形にする力の色を持ちます。",
+  9: "一桁の最後の数字で、完成と共感を象徴します。巡りの締めくくりの色です。"
+};
+const ZUKAN_ELEMENT_INFO = {
+  "火": {trait: "熱と勢いの元素", strength: "始める力と、場を温める推進力", para: "星座の分類で、牡羊座・獅子座・射手座が属する元素です。行動の速さと直感的な熱が色とされます。星詠みでは、関係の温度を読む物差しのひとつです。"},
+  "地": {trait: "大地と蓄積の元素", strength: "続ける力と、形にする確かさ", para: "牡牛座・乙女座・山羊座が属する元素です。五感と現実感を大切にする色とされます。星詠みでは、土台のありかを読む物差しです。"},
+  "風": {trait: "言葉と行き来の元素", strength: "つなぐ力と、視点を切り替える軽さ", para: "双子座・天秤座・水瓶座が属する元素です。情報と会話の巡りが色とされます。星詠みでは、距離の取り方を読む物差しです。"},
+  "水": {trait: "感情と流れの元素", strength: "感じ取る力と、寄り添う深さ", para: "蟹座・蠍座・魚座が属する元素です。気持ちの機微を受け取る色とされます。星詠みでは、心の天気を読む物差しです。"}
+};
+const ZUKAN_TYPE_PARA = {
+  INTJ: "全体像を先に描くタイプの代表格です。静かな計画性が、このタイプの色です。",
+  INTP: "仕組みへの好奇心が強いタイプです。考えること自体を楽しむ色を持ちます。",
+  ENTJ: "目標に向けて人を動かすタイプです。決断の速さが色として表れます。",
+  ENTP: "発想の転換が得意なタイプです。議論の中で考えが育つ色を持ちます。",
+  INFJ: "人の気持ちの奥を読むタイプです。静かな洞察が色です。",
+  INFP: "自分の価値観を守るタイプです。痛みに寄り添う優しさが色です。",
+  ENFJ: "場を温め人を励ますタイプです。周囲の成長を喜ぶ色を持ちます。",
+  ENFP: "人とのつながりから力を得るタイプです。心の動きが原動力になる色です。",
+  ISTJ: "約束を守る誠実さのタイプです。積み上げる丁寧さが色です。",
+  ISFJ: "身近な人を静かに支えるタイプです。思いやりの細やかさが色です。",
+  ESTJ: "整理と実行のタイプです。段取りの確かさが色として表れます。",
+  ESFJ: "場の調和を大切にするタイプです。気配りの温かさが色です。",
+  ISTP: "状況を見て手を打つタイプです。冷静な判断が色です。",
+  ISFP: "感性を大切にするタイプです。今の瞬間を味わう豊かさが色です。",
+  ESTP: "動きながら答えを見つけるタイプです。現場感覚の鋭さが色です。",
+  ESFP: "場を明るくするタイプです。楽しさを分け合う色を持ちます。"
+};
+const ZUKAN_CATS = [
+  { id: "sign", name: "星座", count: 12, desc: "生まれた日の星の配置から読む、土台の図鑑" },
+  { id: "eto", name: "干支", count: 12, desc: "生まれ年の巡りから読む、進み方の図鑑" },
+  { id: "num", name: "数秘", count: 9, desc: "誕生日の数から読む、テーマの図鑑" },
+  { id: "element", name: "元素", count: 4, desc: "火・地・風・水、人との温度の図鑑" },
+  { id: "type", name: "16タイプ", count: 16, desc: "考え方の癖を読む、パーソナリティの図鑑" }
+];
+function zukanEntries(cat){
+  if(cat === "sign") return zodiacs.map((z, i) => ({
+    key: z.name, title: `${ZODIAC_GLYPHS[i]} ${z.name}`,
+    rows: [["大切にしがちなこと", z.key], ["元素／支配星", `${z.element}／${z.ruler}`], ["キーワード", KW_ZODIAC[z.element].join("・")], ["静かな合図", z.soft]],
+    paras: [ZUKAN_SIGN_PARA[i]]
+  }));
+  if(cat === "eto") return eto.map(e => ({
+    key: e, title: `${e}（${etoAnimals[e]}）`,
+    rows: [["進み方", etoSoft[e]], ["強み", ETO_DETAIL[e].strength], ["つまずきやすい面", ETO_DETAIL[e].stumble], ["キーワード", KW_ETO[e].join("・")]],
+    paras: [ZUKAN_ETO_PARA[e]]
+  }));
+  if(cat === "num") return [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({
+    key: String(n), title: `数秘 ${n}`,
+    rows: [["テーマ", numerologyText[n].split("。")[0]], ["キーワード", KW_NUM[n].join("・")]],
+    paras: [numerologyText[n], ZUKAN_NUM_PARA[n]]
+  }));
+  if(cat === "element") return ["火", "地", "風", "水"].map(en => ({
+    key: en, title: `${en}の元素`,
+    rows: [["色", ZUKAN_ELEMENT_INFO[en].trait], ["強み", ZUKAN_ELEMENT_INFO[en].strength], ["キーワード", KW_ZODIAC[en].join("・")]],
+    paras: [ZUKAN_ELEMENT_INFO[en].para]
+  }));
+  if(cat === "type") return Object.keys(PERSONALITY_TYPES).map(t => {
+    const pt = PERSONALITY_TYPES[t], g = personalityGroup(t);
+    return {
+      key: t, title: `${t} ${pt.name}`,
+      rows: [["持ち味", pt.trait], ["グループ", PERSONALITY_GROUPS[g] ? PERSONALITY_GROUPS[g].label : ""], ["キーワード", (KW_PERS[g] || []).join("・")], ["静かな合図", pt.hint]],
+      paras: [ZUKAN_TYPE_PARA[t]]
+    };
+  });
+  return [];
+}
+let zukanReturn = "reading";
+let zukanCat = "sign";
+function openZukan(from){
+  zukanReturn = from || "reading";
+  renderZukanCats();
+  showScreen("screen-zukan");
+}
+function entryKeywords(cat, en){
+  const row = (en.rows || []).find(r => r[0] === "キーワード");
+  return row ? row[1].split("・").map(s => s.trim()).filter(Boolean) : [];
+}
+function relatedEntries(cat, en){
+  const mine = entryKeywords(cat, en);
+  const out = [];
+  ZUKAN_CATS.forEach(c => {
+    if(c.id === cat) return;
+    zukanEntries(c.id).forEach(e2 => {
+      if(entryKeywords(c.id, e2).some(k => mine.includes(k))) out.push({ cat: c.id, en: e2 });
+    });
+  });
+  return out;
+}
+function openZukanKeyword(kw){
+  $("zukan-kw-title").textContent = `「${kw}」の星`;
+  const box = $("zukan-kw-body");
+  box.replaceChildren();
+  let n = 0;
+  ZUKAN_CATS.forEach(c => {
+    zukanEntries(c.id).forEach(en => {
+      if(!entryKeywords(c.id, en).includes(kw)) return;
+      n++;
+      const b = el("button", "cat-item");
+      b.type = "button";
+      b.dataset.zkw = `${c.id}:${en.key}`;
+      b.appendChild(el("span", "cat-name", en.title));
+      b.appendChild(el("span", "cat-desc", `${c.name}の図鑑から`));
+      b.addEventListener("click", () => openZukanDetail(en.key, c.id));
+      box.appendChild(b);
+    });
+  });
+  if(!n) box.appendChild(el("p", "", "この言葉を持つ星は、まだ図鑑にありません。"));
+  showScreen("screen-zukan-kw");
+}
+function renderZukanCats(){
+  const box = $("zukan-cats");
+  if(!box) return;
+  box.replaceChildren();
+  const mineBox = $("zukan-mine");
+  if(mineBox){
+    mineBox.replaceChildren();
+    const frame = el("div", "zukan-mine");
+    frame.appendChild(el("p", "", "あなたの星")).style.cssText = "color:var(--gold);margin:0 0 6px;";
+    const pz = profileZodiac();
+    if(pz){
+      [["sign", pz.z.name], ["eto", pz.e], ["num", String(pz.num)]].forEach(([cat, key]) => {
+        const en = zukanEntries(cat).find(x => x.key === key);
+        if(!en) return;
+        const b = el("button", "cat-item");
+        b.type = "button";
+        b.dataset.zmine = `${cat}:${key}`;
+        b.appendChild(el("span", "cat-name", en.title));
+        b.appendChild(el("span", "cat-desc", `${ZUKAN_CATS.find(x => x.id === cat).name}の図鑑から`));
+        b.addEventListener("click", () => openZukanDetail(key, cat));
+        frame.appendChild(b);
+      });
+    } else {
+      const p = el("p", "", "誕生日を登録すると、あなたの星座・干支・数秘の項目がここに並びます。");
+      p.style.lineHeight = "1.8";
+      frame.appendChild(p);
+    }
+    mineBox.appendChild(frame);
+  }
+  ZUKAN_CATS.forEach(c => {
+    const b = el("button", "cat-item");
+    b.type = "button";
+    b.dataset.zcat = c.id;
+    b.appendChild(el("span", "cat-name", `${c.name}（${c.count}件）`));
+    b.appendChild(el("span", "cat-desc", c.desc));
+    b.addEventListener("click", () => openZukanList(c.id));
+    box.appendChild(b);
+  });
+}
+function openZukanList(cat){
+  zukanCat = cat;
+  renderZukanList();
+  showScreen("screen-zukan-list");
+}
+function renderZukanList(){
+  const c = ZUKAN_CATS.find(x => x.id === zukanCat);
+  $("zukan-list-title").textContent = c ? `${c.name}の図鑑` : "星の図鑑";
+  const box = $("zukan-list-body");
+  box.replaceChildren();
+  zukanEntries(zukanCat).forEach(en => {
+    const b = el("button", "cat-item");
+    b.type = "button";
+    b.dataset.zentry = en.key;
+    b.appendChild(el("span", "cat-name", en.title));
+    b.appendChild(el("span", "cat-desc", en.rows[0] ? `${en.rows[0][0]}：${en.rows[0][1]}` : ""));
+    b.addEventListener("click", () => openZukanDetail(en.key));
+    box.appendChild(b);
+  });
+}
+let zukanDetailCat = "sign";
+function openZukanDetail(key, cat){
+  const c = cat || zukanCat;
+  const entries = zukanEntries(c);
+  const en = entries.find(x => x.key === key);
+  if(!en) return;
+  zukanDetailCat = c;
+  const seen = hyStore.get("zukanSeen") || [];
+  const sid = `${c}:${en.key}`;
+  if(!seen.includes(sid)){ seen.push(sid); hyStore.set("zukanSeen", seen); }
+  $("zukan-detail-title").textContent = en.title;
+  const box = $("zukan-detail-body");
+  box.replaceChildren();
+  box.dataset.entry = en.key;
+  en.rows.forEach(([label, value]) => {
+    if(!value) return;
+    const row = el("p", "zukan-row");
+    row.appendChild(el("span", "z-label", label));
+    row.appendChild(document.createTextNode(value));
+    box.appendChild(row);
+  });
+  en.paras.forEach(t => {
+    const p = el("p", "", t);
+    p.style.lineHeight = "1.9";
+    box.appendChild(p);
+  });
+  // キーワードチップ: 同じ言葉を持つ項目の一覧へ
+  const kws = entryKeywords(c, en);
+  if(kws.length){
+    box.appendChild(el("p", "", "この星のキーワード")).style.cssText = "color:var(--gold);margin:16px 0 0;";
+    const chips = el("div", "zukan-chips");
+    kws.forEach(kw => {
+      const chip = el("button", "kw-chip", kw);
+      chip.type = "button";
+      chip.addEventListener("click", () => openZukanKeyword(kw));
+      chips.appendChild(chip);
+    });
+    box.appendChild(chips);
+  }
+  // 重なりやすい星: ほかの分類で、同じ言葉を持つ項目
+  const rel = relatedEntries(c, en).slice(0, 3);
+  if(rel.length){
+    box.appendChild(el("p", "", "重なりやすい星")).style.cssText = "color:var(--gold);margin:16px 0 0;";
+    rel.forEach(r => {
+      const b = el("button", "cat-item");
+      b.type = "button";
+      b.dataset.zrel = `${r.cat}:${r.en.key}`;
+      b.appendChild(el("span", "cat-name", r.en.title));
+      b.appendChild(el("span", "cat-desc", `${ZUKAN_CATS.find(x => x.id === r.cat).name}の図鑑から`));
+      b.addEventListener("click", () => openZukanDetail(r.en.key, r.cat));
+      box.appendChild(b);
+    });
+  }
+  // 前の項目／次の項目
+  const idx = entries.findIndex(x => x.key === key);
+  const prev = entries[idx - 1], next = entries[idx + 1];
+  const nav = el("div", "zukan-nav");
+  const pb = el("button", "ghost", prev ? `← 前の項目` : "← 前の項目");
+  pb.type = "button"; pb.disabled = !prev;
+  if(prev) pb.addEventListener("click", () => openZukanDetail(prev.key, c));
+  const nb = el("button", "ghost", next ? `次の項目 →` : "次の項目 →");
+  nb.type = "button"; nb.disabled = !next;
+  if(next) nb.addEventListener("click", () => openZukanDetail(next.key, c));
+  nav.appendChild(pb); nav.appendChild(nb);
+  box.appendChild(nav);
+  showScreen("screen-zukan-detail");
 }
 
 // ===== 初期化・イベント配線 =====
@@ -2851,26 +4477,28 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => goTab(b.dataset.tab)));
 
   // ホーム
-  $("home-daily-more").addEventListener("click", () => {
-    const full = $("home-daily-full");
-    const open = full.classList.toggle("hidden");
-    $("home-daily-more").textContent = open ? "続きを読む" : "閉じる";
+  $("home-letter-more").addEventListener("click", () => {
+    const more = document.querySelector("#home-letter .letter-more");
+    if(!more) return;
+    const open = more.classList.toggle("hidden");
+    $("home-letter-more").textContent = open ? "続きを読む" : "閉じる";
   });
   $("home-start-reading").addEventListener("click", () => startHearing("tab"));
   $("home-reflect-btn").addEventListener("click", openReflect);
-  $("quick-essence").addEventListener("click", () => { renderEssence("you"); showScreen("screen-essence"); });
-  $("quick-compat").addEventListener("click", () => goTab("today"));
-  $("quick-reflect").addEventListener("click", openReflect);
-  $("quick-calendar").addEventListener("click", openCalendar);
 
   // 鑑定タブ
-  $("reading-new").addEventListener("click", () => startHearing("tab"));
-  $("reading-last").addEventListener("click", () => {
-    const last = hyStore.get("lastResult");
-    if(last){ flowMode = "tab"; openResult(last); }
-  });
-  offerToggle("offer-self-btn", "offer-self-panel");
-  offerToggle("offer-pair-btn", "offer-pair-panel");
+  // v1.7: 新規画面の戻る・導線
+  $("report-back").addEventListener("click", () => goTab(reportReturn));
+  $("ranking-back").addEventListener("click", () => goTab(rankingReturn));
+  $("columns-back").addEventListener("click", () => goTab(columnsReturn));
+  $("column-back").addEventListener("click", () => { renderColumns(); showScreen("screen-columns"); });
+  $("starname-back").addEventListener("click", () => goTab(starnameReturn));
+  $("home-ranking-btn").addEventListener("click", () => openRanking("home"));
+  $("today-monthly-btn").addEventListener("click", () => openReport("monthly", null, "today"));
+  $("zukan-back").addEventListener("click", () => goTab(zukanReturn));
+  $("zukan-list-back").addEventListener("click", () => { renderZukanCats(); showScreen("screen-zukan"); });
+  $("zukan-detail-back").addEventListener("click", () => { renderZukanList(); showScreen("screen-zukan-list"); });
+  $("zukan-kw-back").addEventListener("click", () => showScreen("screen-zukan-detail"));
 
   // 本質
   $("essence-back").addEventListener("click", () => goTab("home"));
@@ -2917,6 +4545,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("mp-open-method").addEventListener("click", () => openMethod("mypage"));
   $("method-back").addEventListener("click", () => {
     if(methodReturn === "result"){ showScreen("screen-result"); }
+    else if(methodReturn === "reading"){ goTab("reading"); }
+    else if(methodReturn === "home"){ goTab("home"); }
     else { goTab("mypage"); }
   });
   $("method-diagram").appendChild(buildOverlapDiagram("あなたの核", [
