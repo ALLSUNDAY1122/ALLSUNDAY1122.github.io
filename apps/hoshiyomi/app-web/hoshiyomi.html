@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>星詠み v1.2.2｜星が映す、あなたの物語</title>
+<title>星詠み v1.3｜星が映す、あなたの物語</title>
 <meta name="description" content="誕生日から読む、静かな星の物語。太陽星座・干支・数秘を重ねて、今夜のあなたに寄り添う言葉を届けます。約1分・無料。">
 <meta property="og:title" content="星詠み｜星が映す、あなたの物語。">
 <meta property="og:description" content="誕生日から読む、静かな星の物語。約1分・無料。入力内容はこの端末の中だけで読み解きます。">
@@ -204,6 +204,20 @@ button.primary { min-height: 52px; }
  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; }
 }
 
+
+/* v1.3 hearing wizard */
+.wizard-progress { color: var(--gold); font-size: 0.85rem; letter-spacing: 0.12em; margin: 0 0 4px; }
+.chip-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { border: 1px solid rgba(212,181,255,0.4); background: rgba(10,6,18,0.55); color: var(--text); border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 0.9rem; cursor: pointer; min-height: 44px; }
+.chip.selected { background: linear-gradient(135deg, #7b5cb8, #d4b5ff); color: #1a0a2e; font-weight: bold; border-color: transparent; }
+.wizard-nav { display: flex; gap: 12px; margin-top: 26px; }
+button.secondary { flex: 1; background: transparent; border: 1px solid rgba(212,181,255,0.45); color: var(--text); padding: 14px; border-radius: 999px; font-size: 1rem; cursor: pointer; font-family: inherit; min-height: 52px; }
+.wizard-nav button.primary { flex: 2; margin-top: 0; }
+.choice-btn { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(212,181,255,0.25); background: rgba(10,6,18,0.55); color: var(--text); font: inherit; font-size: 0.95rem; cursor: pointer; min-height: 48px; }
+.choice-btn.selected { border-color: var(--gold); background: rgba(240,217,168,0.12); }
+.quiz-q { margin: 20px 0; }
+.quiz-q > p { margin: 0 0 6px; color: var(--gold); font-size: 0.95rem; }
+.step-intro { color: var(--muted); font-size: 0.9rem; line-height: 1.7; margin: 0 0 6px; }
 </style>
 </head>
 <body>
@@ -229,26 +243,119 @@ button.primary { min-height: 52px; }
 
   <div class="section" id="input-section">
     <h2 style="font-weight:normal; margin-top:0;">今夜、どの星の物語を読みますか。</h2>
-    <p style="color:var(--muted); font-size:0.9rem; line-height:1.7; margin:0 0 6px;">ひとりで抱え込まなくて大丈夫です。気になることを、そのまま教えてくださいね。</p>
-    <label>あなたの誕生日</label>
-    <input type="date" id="birthday" required>
-    <label>いま一番知りたいこと</label>
-    <select id="concern">
-      <option value="恋愛">恋愛・相手の気持ち</option>
-      <option value="仕事">仕事・キャリア</option>
-      <option value="人間関係">人間関係・家族</option>
-      <option value="自分">自分自身の本質</option>
-    </select>
-    <label>最近、心に残っている出来事（任意）</label>
-    <textarea id="event" rows="2" maxlength="300" placeholder="例：返信が減った、会うと優しいのに距離を感じる…"></textarea>
-    <label>血液型（任意）</label>
-    <select id="blood">
-      <option value="">未入力</option>
-      <option>A</option><option>B</option><option>O</option><option>AB</option>
-    </select>
-    <label>気になる相手や親の誕生日（任意）</label>
-    <input type="date" id="other-birthday">
-    <button class="primary" onclick="generate()">✦ 星の扉をひらく ✦</button>
+    <p style="color:var(--muted); font-size:0.9rem; line-height:1.7; margin:0 0 6px;">ひとりで抱え込まなくて大丈夫です。いきなり答えを出すのではなく、まずは少しずつ聞かせてください。急がなくて大丈夫です。</p>
+    <p class="wizard-progress" id="wizard-progress">ヒアリング 1/4</p>
+
+    <div class="wizard-step" id="step-1">
+      <label>いま一番知りたいこと</label>
+      <select id="concern">
+        <option value="恋愛">恋愛・相手の気持ち</option>
+        <option value="仕事">仕事・キャリア</option>
+        <option value="人間関係">人間関係・家族</option>
+        <option value="自分">自分自身の本質</option>
+      </select>
+      <label>いまの気持ちに一番近いもの</label>
+      <div class="chip-group" id="feeling-chips">
+        <button type="button" class="chip" data-feeling="不安">不安</button>
+        <button type="button" class="chip" data-feeling="さみしい">さみしい</button>
+        <button type="button" class="chip" data-feeling="もやもや">もやもや</button>
+        <button type="button" class="chip" data-feeling="疲れた">疲れた</button>
+        <button type="button" class="chip" data-feeling="迷っている">迷っている</button>
+        <button type="button" class="chip" data-feeling="少し前向き">少し前向き</button>
+        <button type="button" class="chip" data-feeling="その他">その他</button>
+      </div>
+    </div>
+
+    <div class="wizard-step hidden" id="step-2">
+      <p class="step-intro">急がなくて大丈夫です。話せる範囲で聞かせてください。うまく言葉にならなくても、そのままで大丈夫ですよ。</p>
+      <label>最近、心に残っている出来事（任意）</label>
+      <textarea id="event" rows="2" maxlength="300" placeholder="例：返信が減った、会うと優しいのに距離を感じる…"></textarea>
+      <label>いつ頃からですか</label>
+      <select id="since">
+        <option value="">未選択</option>
+        <option value="ここ数日">ここ数日</option>
+        <option value="ここ1か月ほど">ここ1か月ほど</option>
+        <option value="数か月">数か月</option>
+        <option value="半年以上">半年以上</option>
+      </select>
+      <label>どうなったらいいと思いますか（任意）</label>
+      <textarea id="hope" rows="2" maxlength="300" placeholder="例：安心して過ごせるようになりたい、背中を押してほしい…"></textarea>
+    </div>
+
+    <div class="wizard-step hidden" id="step-3">
+      <p class="step-intro">あなたのことを教えてください。星を読むための、大切な手がかりになります。</p>
+      <label>お名前・ニックネーム（任意）</label>
+      <input type="text" id="user-name" maxlength="15" placeholder="例：こうへい">
+      <label>あなたの誕生日</label>
+      <input type="date" id="birthday" required>
+      <label>血液型（任意）</label>
+      <select id="blood">
+        <option value="">未入力</option>
+        <option>A</option><option>B</option><option>O</option><option>AB</option>
+      </select>
+      <label>パーソナリティ（任意）</label>
+      <p class="step-intro">16タイプのパーソナリティを知っている方は選んでください。分からない方は、短い簡易診断でも大丈夫です。</p>
+      <div class="chip-group" id="pers-mode">
+        <button type="button" class="chip" data-mode="select">16タイプから選ぶ</button>
+        <button type="button" class="chip" data-mode="quiz">簡易診断を受ける</button>
+        <button type="button" class="chip" data-mode="skip">スキップ</button>
+      </div>
+      <div id="pers-select-wrap" class="hidden">
+        <label>あなたのタイプ</label>
+        <select id="personality">
+          <option value="">未選択</option>
+          <option value="INTJ">INTJ 建築家</option>
+          <option value="INTP">INTP 論理学者</option>
+          <option value="ENTJ">ENTJ 指揮官</option>
+          <option value="ENTP">ENTP 討論者</option>
+          <option value="INFJ">INFJ 提唱者</option>
+          <option value="INFP">INFP 仲介者</option>
+          <option value="ENFJ">ENFJ 主人公</option>
+          <option value="ENFP">ENFP 運動家</option>
+          <option value="ISTJ">ISTJ 管理者</option>
+          <option value="ISFJ">ISFJ 擁護者</option>
+          <option value="ESTJ">ESTJ 幹部</option>
+          <option value="ESFJ">ESFJ 領事</option>
+          <option value="ISTP">ISTP 巨匠</option>
+          <option value="ISFP">ISFP 冒険者</option>
+          <option value="ESTP">ESTP 起業家</option>
+          <option value="ESFP">ESFP エンターテイナー</option>
+        </select>
+      </div>
+      <div id="pers-quiz-wrap" class="hidden">
+        <p class="step-intro">12の質問に、直感に近い方を選んでください。正解はありません。</p>
+        <div id="quiz-container"></div>
+        <p id="quiz-result" style="color:var(--gold); font-size:0.95rem; line-height:1.7;"></p>
+      </div>
+    </div>
+
+    <div class="wizard-step hidden" id="step-4">
+      <p class="step-intro">最後に、相手のことを聞かせてください。相手がいない相談なら、そのままで大丈夫です。</p>
+      <label>相手との関係</label>
+      <select id="relation">
+        <option value="なし">なし（自分だけ）</option>
+        <option value="恋人">恋人</option>
+        <option value="片想いの相手">片想いの相手</option>
+        <option value="夫婦・パートナー">夫婦・パートナー</option>
+        <option value="親">親</option>
+        <option value="子ども">子ども</option>
+        <option value="友人">友人</option>
+        <option value="職場の人">職場の人</option>
+        <option value="その他">その他</option>
+      </select>
+      <div id="partner-wrap" class="hidden">
+        <label>相手のお名前・ニックネーム（任意）</label>
+        <input type="text" id="partner-name" maxlength="15" placeholder="例：あかさ">
+        <label>相手の誕生日（任意）</label>
+        <input type="date" id="other-birthday">
+        <p class="step-intro">相手の誕生日が分かれば、二人の関係を星から読み解きます。分からなければ空欄のままで大丈夫です。</p>
+      </div>
+    </div>
+
+    <div class="wizard-nav">
+      <button type="button" class="secondary hidden" id="wizard-back">戻る</button>
+      <button type="button" class="primary" id="wizard-next">次へ</button>
+    </div>
     <p id="form-error" hidden style="color:#f0a8c0; font-size:0.9rem; margin-top:14px; line-height:1.6;"></p>
   </div>
 
@@ -322,6 +429,101 @@ const concernText = {
   "人間関係":"相手を理解する努力と、自分の境界線を守ることは両立できます。無理のない距離を探しましょう。",
   "自分":"周囲からどう見えるかより、何を大切にしたいかを言葉にすると、次の一歩が見えやすくなります。"
 };
+// ===== v1.3: 16パーソナリティ / 簡易診断 / 関係性フレーム (2026-11-29 カウンセリング設計) =====
+const PERSONALITY_TYPES = {
+  INTJ:{name:"建築家", trait:"全体像を描き、静かに計画を進める力があります", hint:"一人で考える時間にこそ、答えが育ちます"},
+  INTP:{name:"論理学者", trait:"仕組みを理解しようとする好奇心が強みです", hint:"考えを巡らせる時間そのものが、あなたの力です"},
+  ENTJ:{name:"指揮官", trait:"目標を定め、人を率いて進む力があります", hint:"決断の速さは、休息とセットで活きます"},
+  ENTP:{name:"討論者", trait:"新しい発想を次々に生み出す柔軟さがあります", hint:"広げたアイデアから一つ選ぶと、進みやすくなります"},
+  INFJ:{name:"提唱者", trait:"人の気持ちの奥を静かに読み取る力があります", hint:"直感は、言葉にして初めて味方になります"},
+  INFP:{name:"仲介者", trait:"自分の価値観を大切にし、人の痛みに寄り添える優しさがあります", hint:"感じたことを小さく表現するところからで大丈夫です"},
+  ENFJ:{name:"主人公", trait:"周囲を励まし、場を温める力があります", hint:"人を支える前に、自分の充電も忘れずに"},
+  ENFP:{name:"運動家", trait:"人とのつながりからエネルギーを得る明るさがあります", hint:"心が動いた方向に、まず小さく一歩"},
+  ISTJ:{name:"管理者", trait:"責任感が強く、約束を丁寧に守る誠実さがあります", hint:"積み上げてきたものは、ちゃんと力になっています"},
+  ISFJ:{name:"擁護者", trait:"身近な人を静かに支える思いやりがあります", hint:"頼られる前に、あなたも頼って大丈夫です"},
+  ESTJ:{name:"幹部", trait:"物事を整理し、実行に移す力があります", hint:"段取りが整うと、心にも余白が生まれます"},
+  ESFJ:{name:"領事", trait:"場の調和を大切にし、気配りができる温かさがあります", hint:"みんなの笑顔の前に、自分の本音も置いてください"},
+  ISTP:{name:"巨匠", trait:"状況を見て、必要な手を打てる冷静さがあります", hint:"言葉より行動で伝えるのも、あなたの優しさです"},
+  ISFP:{name:"冒険者", trait:"感性を大切にし、今この瞬間を味わえる豊かさがあります", hint:"心地よいと感じる感覚を信じて大丈夫です"},
+  ESTP:{name:"起業家", trait:"現場で動きながら答えを見つける行動力があります", hint:"まず試す、その姿勢が流れを作ります"},
+  ESFP:{name:"エンターテイナー", trait:"場を明るくし、人を笑顔にする力があります", hint:"楽しさの中にも、休む時間を作ってください"}
+};
+const PERSONALITY_GROUPS = {
+  NT:{label:"分析家", text:"物事の仕組みや全体像を考え抜くことを好むグループです。感情に流されず、自分なりの答えを持とうとする強さがあります。一方で、考えすぎて疲れてしまうことも。答えが出ない夜があっても大丈夫です。"},
+  NF:{label:"理想主義者", text:"意味やつながりを大切にし、人の気持ちに深く共感するグループです。誰かのために動ける優しさがある一方、自分の気持ちを後回しにしがちです。あなたの気持ちも、同じだけ大切にしてください。"},
+  SJ:{label:"番人", text:"責任感と継続する力を大切にするグループです。約束を守り、日常を丁寧に積み上げる誠実さが強みです。変化に戸惑うのは、それだけ真面目に向き合ってきた証拠です。"},
+  SP:{label:"探検者", text:"今この瞬間の感覚を大切にし、行動の中で答えを見つけるグループです。柔軟さと行動力が強みですが、気分が乗らない時期は自分を責めやすいもの。小さな「楽しい」を取り戻すところからで大丈夫です。"}
+};
+function personalityGroup(type){
+  if(!type || type.length < 4) return "";
+  return type[1] === "N" ? "N" + type[2] : "S" + type[3];
+}
+const QUIZ = [
+  {q:"休みの日、心が回復するのは？", a:["友人と出かけたり、話したりする時間","E"], b:["一人でゆっくり過ごす時間","I"]},
+  {q:"悩みがあるとき、まずどうしますか？", a:["誰かに話して整理したい","E"], b:["まず自分の中で考えたい","I"]},
+  {q:"初対面の人が多い場では？", a:["自分から話しかけることが多い","E"], b:["相手の様子を見てから話す","I"]},
+  {q:"物事を考えるとき、大事にするのは？", a:["具体的な事実や経験","S"], b:["可能性や全体のイメージ","N"]},
+  {q:"説明を聞くとき、納得しやすいのは？", a:["手順や実例があるとき","S"], b:["背景や意味が分かるとき","N"]},
+  {q:"興味が向きやすいのは？", a:["今ここで役立つこと","S"], b:["将来の夢や新しいアイデア","N"]},
+  {q:"決断のとき、優先するのは？", a:["筋が通っているかどうか","T"], b:["関わる人の気持ち","F"]},
+  {q:"相談を受けたとき、まずどうしますか？", a:["解決策を一緒に考えたい","T"], b:["気持ちを受け止めたい","F"]},
+  {q:"意見が分かれたときは？", a:["正しさで判断する","T"], b:["関係が穏やかになる方を選ぶ","F"]},
+  {q:"予定については？", a:["先に決めておくと安心する","J"], b:["そのときの気分で動きたい","P"]},
+  {q:"やるべきことは？", a:["早めに片づける方だ","J"], b:["締切が近づくと集中できる","P"]},
+  {q:"旅行の計画は？", a:["スケジュールを立てたい","J"], b:["現地で決めるのが楽しい","P"]}
+];
+const QUIZ_AXES = [["E","I"],["S","N"],["T","F"],["J","P"]];
+function scorePersonality(answers){
+  const counts = {E:0,I:0,S:0,N:0,T:0,F:0,J:0,P:0};
+  (answers || []).forEach(p => { if(Object.prototype.hasOwnProperty.call(counts, p)) counts[p]++; });
+  return QUIZ_AXES.map(([a,b]) => counts[a] >= counts[b] ? a : b).join("");
+}
+const RELATIONSHIP_FRAMES = {
+  "恋人":{kind:"romance", title:"✦ 二人の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "あの人は"}${oz.name}（${oz.element}の元素）。まずは二人の星の重なりから、今の関係の空気を読んでみましょう。`,
+    closing:"あの人の気持ちを決めつけることはしません。ただ、あなたの希望を具体的な言葉にして伝えることが、二人の関係を考えるいちばんの手がかりになります。焦らず、あなたのペースで大丈夫です。"},
+  "片想いの相手":{kind:"romance", title:"✦ 二人の物語 ✦",
+    intro: (oz,n) => `${n ? "気になる" + n + "さんは" : "気になるあの人は"}${oz.name}（${oz.element}の元素）。二人の星の重なりから、今の距離感と、次の一歩のヒントを読んでみましょう。`,
+    closing:"あの人の気持ちを決めつけることはしません。反応を待ちすぎて疲れてしまったら、少し休んで大丈夫。あなたの気持ちは、急いで答えを出さなくても大切なままです。"},
+  "夫婦・パートナー":{kind:"romance", title:"✦ 二人の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "パートナーは"}${oz.name}（${oz.element}の元素）。長く一緒にいる二人だからこその重なりを、星から静かに見つめてみましょう。`,
+    closing:"一緒にいる年月の中で、言わなくても分かるだろう、と思うことが増えていきます。短い言葉でも、希望を声に出すことが関係を温め直す手がかりになります。"},
+  "親":{kind:"family", title:"✦ 親子の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "お相手は"}${oz.name}（${oz.element}の元素）。親子の関係を、星の重なりから静かに見つめてみましょう。言葉にしにくい感謝や、少しの距離感も、そのまま大切に扱います。`,
+    closing:"うまく言えない感謝は、短い言葉や小さな気遣いでも伝わります。近さの正解は一つではありません。無理のない距離と、あなたの心が疲れない関わり方を一緒に探していきましょう。"},
+  "子ども":{kind:"family", title:"✦ 親子の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "お子さんは"}${oz.name}（${oz.element}の元素）。親子の関係を、星の重なりから静かに見つめてみましょう。心配になる気持ちも、そのまま大切に扱います。`,
+    closing:"見守ることと、信じて任せること。そのバランスは日々変わって当然です。まずは「応援しているよ」が届く言葉を選んでみてください。あなたが一人で抱え込まなくて大丈夫です。"},
+  "友人":{kind:"bond", title:"✦ 二人の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "その方は"}${oz.name}（${oz.element}の元素）。二人の距離感と、気持ちの伝え方を星から読んでみましょう。`,
+    closing:"信頼は、大きな出来事より小さな約束の積み重ねで育ちます。違和感があるときは、決めつけずに、事実と気持ちを分けて伝えてみましょう。"},
+  "職場の人":{kind:"bond", title:"✦ 二人の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "その方は"}${oz.name}（${oz.element}の元素）。仕事の場での二人の距離感と、関わり方のヒントを星から読んでみましょう。`,
+    closing:"仕事の関係では、感情と業務を分けて考えることが心を守ります。境界線を引くことは、冷たさではなく誠実さです。無理のない関わり方を選んで大丈夫です。"},
+  "その他":{kind:"bond", title:"✦ 二人の物語 ✦",
+    intro: (oz,n) => `${n ? n + "さんは" : "その方は"}${oz.name}（${oz.element}の元素）。二人の距離感と、気持ちの伝え方を星から読んでみましょう。`,
+    closing:"関係の形に正解はありません。相手を理解しようとする気持ちと、自分の境界線を守ることは両立できます。無理のない距離を探していきましょう。"}
+};
+function relationshipFrame(relation){
+  return RELATIONSHIP_FRAMES[relation] || RELATIONSHIP_FRAMES["その他"];
+}
+function partnerLines(frame, z, oz, partnerName){
+  const n = (partnerName || "").trim();
+  let closing = frame.closing;
+  if(n){
+    if(closing.includes("あの人")) closing = closing.split("あの人").join(n + "さん");
+    else if(closing.includes("相手を理解しようとする")) closing = closing.replace("相手を理解しようとする", n + "さんを理解しようとする");
+    else if(frame.kind === "romance") closing += `${n}さんとの時間が、あなたの望む穏やかな形に少しずつ近づいていきますように。`;
+    else if(frame.kind === "family") closing += `${n}さんとの時間が、穏やかで温かいものでありますように。`;
+    else closing += `${n}さんとの関係が、無理のない穏やかなものでありますように。`;
+  }
+  return [
+    frame.intro(oz, n),
+    `あなたの${z.element}と、${n ? n + "さんの" : "あの人の"}${oz.element}の組み合わせは、${compatibility[z.element][oz.element]}`,
+    closing
+  ];
+}
+
 
 function getZodiac(month,day) {
   // 月日を通日化して境界を比較。日付境界は一般的な太陽星座の簡易表であり天文暦計算ではない。
@@ -497,12 +699,113 @@ function formError(msg){
   e.textContent=msg; e.hidden=false;
   e.scrollIntoView({behavior:"smooth",block:"center"});
 }
+// ===== v1.3: ヒアリングウィザード =====
+const hearing = { step: 1, feeling: "", personality: "", persMode: "", quizAnswers: new Array(QUIZ.length).fill(null) };
+function showStep(n){
+  hearing.step = n;
+  for(let i = 1; i <= 4; i++){
+    const el = document.getElementById("step-" + i);
+    if(el) el.classList.toggle("hidden", i !== n);
+  }
+  const prog = document.getElementById("wizard-progress");
+  if(prog) prog.textContent = `ヒアリング ${n}/4`;
+  const back = document.getElementById("wizard-back");
+  if(back) back.classList.toggle("hidden", n === 1);
+  const next = document.getElementById("wizard-next");
+  if(next) next.textContent = n === 4 ? "✦ 星の扉をひらく ✦" : "次へ";
+  const sec = document.getElementById("input-section");
+  if(sec) sec.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function wizardNext(){
+  const err = document.getElementById("form-error"); if(err) err.hidden = true;
+  if(hearing.step === 3){
+    const bd = document.getElementById("birthday").value;
+    if(!validDate(bd)){ formError("誕生日が未入力か、未来の日付になっています。過去の日付で入力してください。"); return; }
+  }
+  if(hearing.step < 4){ showStep(hearing.step + 1); return; }
+  generate();
+}
+function wizardBack(){
+  const err = document.getElementById("form-error"); if(err) err.hidden = true;
+  if(hearing.step > 1) showStep(hearing.step - 1);
+}
+function setPersMode(mode){
+  hearing.persMode = mode;
+  document.querySelectorAll("#pers-mode .chip").forEach(c => c.classList.toggle("selected", c.dataset.mode === mode));
+  const selWrap = document.getElementById("pers-select-wrap");
+  const quizWrap = document.getElementById("pers-quiz-wrap");
+  if(selWrap) selWrap.classList.toggle("hidden", mode !== "select");
+  if(quizWrap) quizWrap.classList.toggle("hidden", mode !== "quiz");
+  if(mode === "select"){ hearing.personality = document.getElementById("personality").value || ""; }
+  else if(mode === "skip"){ hearing.personality = ""; }
+  else if(mode === "quiz"){ updateQuizResult(); }
+}
+function updateQuizResult(){
+  const res = document.getElementById("quiz-result");
+  if(!res) return;
+  if(hearing.quizAnswers.some(a => a === null)){
+    res.textContent = "";
+    if(hearing.persMode === "quiz") hearing.personality = "";
+    return;
+  }
+  const type = scorePersonality(hearing.quizAnswers);
+  hearing.personality = type;
+  const info = PERSONALITY_TYPES[type];
+  res.textContent = `あなたは ${type}（${info ? info.name : ""}）タイプのようです。このタイプで鑑定に進みます。`;
+}
+function buildQuiz(){
+  const wrap = document.getElementById("quiz-container");
+  if(!wrap) return;
+  wrap.replaceChildren();
+  QUIZ.forEach((item, qi) => {
+    const box = document.createElement("div"); box.className = "quiz-q";
+    const q = document.createElement("p"); q.textContent = `Q${qi + 1}. ${item.q}`; box.appendChild(q);
+    [item.a, item.b].forEach(([label, pole]) => {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "choice-btn"; btn.textContent = label;
+      btn.addEventListener("click", () => {
+        hearing.quizAnswers[qi] = pole;
+        box.querySelectorAll(".choice-btn").forEach(b => b.classList.toggle("selected", b === btn));
+        updateQuizResult();
+      });
+      box.appendChild(btn);
+    });
+    wrap.appendChild(box);
+  });
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const next = document.getElementById("wizard-next");
+  const back = document.getElementById("wizard-back");
+  if(next) next.addEventListener("click", wizardNext);
+  if(back) back.addEventListener("click", wizardBack);
+  document.querySelectorAll("#feeling-chips .chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      hearing.feeling = chip.dataset.feeling || "";
+      document.querySelectorAll("#feeling-chips .chip").forEach(c => c.classList.toggle("selected", c === chip));
+    });
+  });
+  document.querySelectorAll("#pers-mode .chip").forEach(chip => {
+    chip.addEventListener("click", () => setPersMode(chip.dataset.mode));
+  });
+  const persSel = document.getElementById("personality");
+  if(persSel) persSel.addEventListener("change", () => { if(hearing.persMode === "select") hearing.personality = persSel.value || ""; });
+  const rel = document.getElementById("relation");
+  const partnerWrap = document.getElementById("partner-wrap");
+  if(rel && partnerWrap){
+    const sync = () => partnerWrap.classList.toggle("hidden", rel.value === "なし");
+    rel.addEventListener("change", sync); sync();
+  }
+  buildQuiz();
+  showStep(1);
+});
+
 function generate(){
   const err=document.getElementById("form-error"); if(err) err.hidden=true;
   const bd=document.getElementById("birthday").value;
   if(!validDate(bd)){ formError("誕生日が未入力か、未来の日付になっています。過去の日付で入力してください。"); return; }
+  const relation=document.getElementById("relation").value;
   const other=document.getElementById("other-birthday").value;
-  if(other&&!validDate(other)){ formError("相手の誕生日を正しく入力してください。"); return; }
+  if(relation!=="なし"&&other&&!validDate(other)){ formError("相手の誕生日を正しく入力してください。"); return; }
   ritual();
 }
 function showResults(){
@@ -513,6 +816,14 @@ function showResults(){
   const event=document.getElementById("event").value.trim().slice(0,300);
   const blood=document.getElementById("blood").value;
   const other=document.getElementById("other-birthday").value;
+  const since=document.getElementById("since").value;
+  const hope=document.getElementById("hope").value.trim().slice(0,300);
+  const relation=document.getElementById("relation").value;
+  const feeling=hearing.feeling;
+  const personality=hearing.personality;
+  const userName=document.getElementById("user-name").value.trim().slice(0,15);
+  const partnerName=(relation && relation!=="なし") ? document.getElementById("partner-name").value.trim().slice(0,15) : "";
+  const partnerBd=(relation && relation!=="なし") ? other : "";
   hyStore.set("birthday", {y, m, d});
   const free=document.getElementById("free-result");
   const multi=document.getElementById("multi-result");
@@ -526,25 +837,37 @@ function showResults(){
   add(chapter,"h3",`✦ あなたの太陽星座は ${z.name} ✦`);
   add(chapter,"p",`この星は${z.element}の元素に属し、支配星は${z.ruler}です。${z.element}の星を持つ人は、どこか「${z.key}」という性質を大切にする傾向があると読みます。`);
   const c2=add(free,"div",""); c2.className="chapter";
-  add(c2,"p","まず、ここまでよく頑張ってきましたね。ひとりで悩まなくて大丈夫です。");
+  add(c2,"p",userName ? `まず、ここまでよく頑張ってきましたね、${userName}さん。ひとりで悩まなくて大丈夫です。` : "まず、ここまでよく頑張ってきましたね。ひとりで悩まなくて大丈夫です。");
   add(c2,"p",`いまあなたが一番知りたいことは「${concern}」ですね。`);
   if(event){ add(c2,"p",`「${event}」という出来事が、心に残っているのですね。`); add(c2,"p",`その出来事を、${z.name}のあなたが大切にする「${z.key}」という視点から見つめ直してみましょう。`); }
   else add(c2,"p","最近の気持ちを、すぐに結論づけずに見つめる時間を持ってみてください。");
+  if(since) add(c2,"p",`それが${since}続いているのですね。短くない時間、ひとりで抱えてきたのだと思います。`);
+  if(feeling) add(c2,"p",`いまの気持ちは「${feeling}」に近い、と教えてくれましたね。その気持ちは、無理に変えようとしなくて大丈夫です。`);
+  if(hope) add(c2,"p",`「${hope}」——そうなったらいい、というあなたの願いも、ちゃんと聞こえています。この読み解きの最後に、その願いへ向かう小さな一歩を置きますね。`);
   add(c2,"p",concernText[concern]||concernText["自分"]);
   const c3=add(free,"div",""); c3.className="chapter";
   add(c3,"p","今夜の星からのメッセージ"); add(c3,"p",`「${z.soft}」`);
-  add(c3,"p","星の言葉は、未来を決めるものではありません。自分の気持ちを整理するための、小さなきっかけとして受け取ってください。辛くなったら、またここに来てくださいね。月子が待っています。");
+  if(personality && PERSONALITY_TYPES[personality]) add(c3,"p",`決め方に迷ったときは、${personality}タイプのあなたの進み方を思い出してみてください。${PERSONALITY_TYPES[personality].hint}。`);
+  if(hope) add(c3,"p",`あなたの願い「${hope}」へ向かう小さな一歩は、今日できる一番小さなことからで大丈夫。星は急がせません。`);
+  add(c3,"p",userName ? `星の言葉は、未来を決めるものではありません。自分の気持ちを整理するための、小さなきっかけとして受け取ってください。${userName}さん、辛くなったら、またここに来てくださいね。月子が待っています。` : "星の言葉は、未来を決めるものではありません。自分の気持ちを整理するための、小さなきっかけとして受け取ってください。辛くなったら、またここに来てくださいね。月子が待っています。");
 
   add(multi,"h3","✦ 星を重ねた、あなたの物語 ✦");
   add(multi,"p",`${z.name} × ${etoAnimals[e]}年 × 数秘${num}。異なる象徴を重ねて、あなたの物語を読み解きます。`);
   add(multi,"p",`${z.name}の${z.element}の性質は「${z.key}」。${etoAnimals[e]}年の象徴である「${etoSoft[e]}」が重なることで、あなたの行動や人との関わり方に独自のテーマが生まれます。`);
   add(multi,"p",`数秘${num}のテーマは「${numerologyText[num].split("。")[0]}」。${numerologyText[num]}`);
   if(blood) add(multi,"p",`血液型${blood}型についての占い上のイメージ：${bloodText[blood]}`);
+  if(personality && PERSONALITY_TYPES[personality]){
+    const pt=PERSONALITY_TYPES[personality], pg=PERSONALITY_GROUPS[personalityGroup(personality)];
+    add(multi,"h3","✦ パーソナリティから見えるあなた ✦");
+    add(multi,"p",`あなたは ${personality}（${pt.name}）タイプ。${pg.label}のグループに属します。${pg.text}`);
+    add(multi,"p",`${pt.trait}。${pt.hint}。この性質は、${z.name}の「${z.key}」というテーマと重なると、あなたの判断や人との距離の取り方に、あなたらしい色を添えてくれます。`);
+  }
   if(event) add(multi,"p",`最近の出来事については、「${event}」という事実と、そこから感じたことを分けて考えるのがよさそうです。今すぐ答えを出さず、あなたが本当に望むことを一つ書き出してみましょう。`);
-  if(other){
-    const [oy,om,od]=other.split("-").map(Number), oz=getZodiac(om,od);
-    add(multi,"p",`相手は${oz.name}（${oz.element}の元素）。あなたの${z.element}と相手の${oz.element}の組み合わせは、${compatibility[z.element][oz.element]}`);
-    add(multi,"p",`「${concern}」については、相手の反応を推測するだけでなく、自分の希望を具体的な言葉で伝えることが関係を考える手がかりになります。`);
+  if(partnerBd){
+    const [oy,om,od]=partnerBd.split("-").map(Number), oz=getZodiac(om,od);
+    const frame=relationshipFrame(relation);
+    add(multi,"h3",frame.title);
+    partnerLines(frame, z, oz, partnerName).forEach(t=>add(multi,"p",t));
   }
   const note=add(multi,"p","占星術・数秘術・干支・血液型占いの象徴を用いた娯楽コンテンツです。科学的な性格判定、相手の気持ちの断定、未来予知ではありません。"); note.className="disclaimer";
 
