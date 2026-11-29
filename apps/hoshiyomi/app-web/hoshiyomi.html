@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>星詠み v1.4.2｜星が映す、あなたの物語</title>
+<title>星詠み v1.10｜星が映す、あなたの物語</title>
 <meta name="description" content="誕生日から読む、静かな星の物語。気持ちを聞かせてもらってから読む、太陽星座・干支・数秘を重ねて、今夜のあなたに寄り添う言葉を届けます。約1分・無料。">
 <meta property="og:title" content="星詠み｜星が映す、あなたの物語。">
 <meta property="og:description" content="誕生日から読む、静かな星の物語。約1分・無料。入力内容はこの端末の中だけで読み解きます。">
@@ -443,7 +443,6 @@ button.ghost {
 .hy-toast { pointer-events: none; }
 
 /* ===== v1.4.2 fixes ===== */
-input[type="date"] { max-width: 100%; min-width: 0; }
 #screen-result { display: flex; flex-direction: column; min-height: calc(100dvh - 140px); }
 #screen-result.hidden { display: none; }
 #screen-result .stage-card { flex: 1 1 auto; }
@@ -493,6 +492,8 @@ input[type="date"] { max-width: 100%; min-width: 0; }
 
 /* ===== v1.6: 月子の声・一行画面・切替の即時化 ===== */
 .screen, .section, .stage-card, .stage-inner, .wizard-step { transition: none !important; animation: none !important; }
+/* Build 12: 非表示の画面は合成ツリーから完全に外す（残像の温床になる層を残さない） */
+.screen.hidden, .wizard-step.hidden { display: none !important; }
 .card-head-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .tsukiko-face { width: 36px; height: auto; flex: none; }
 .tsukiko-line { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; line-height: 1.85; }
@@ -607,10 +608,67 @@ button.rank-row { cursor: pointer; }
 .pw-foot button { background: none; border: none; color: #b79cff; font: inherit; font-size: 0.84rem; cursor: pointer; padding: 6px 4px; text-decoration: underline; }
 .pw-owned { text-align: center; padding: 10px 0 2px; font-size: 0.95rem; line-height: 1.9; }
 .pw-chapters { margin: 10px 0 0; padding-left: 1.1em; font-size: 0.9rem; line-height: 1.9; }
-.pw-mark { color: #b79cff; font-size: 0.8em; margin-left: 6px; white-space: nowrap; }
 .cat-locked .cat-name { color: var(--text); }
 .result-pw-card { margin-top: 26px; border-top: 1px solid rgba(212,181,255,0.25); padding-top: 18px; text-align: center; }
 .result-pw-card p { font-size: 0.9rem; line-height: 1.9; margin: 0 0 10px; }
+
+/* ===== v1.10 (Build 12): 読みやすさ — トークンと適用 ===== */
+:root {
+  --fs-body: 1rem;
+  --fs-note: 0.8125rem;
+  --lh-body: 1.7;
+  --lh-note: 1.6;
+  --tx-body: #f4f1fa;
+  --tx-note: #cfc6e6;
+  --font-body: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "YuGothic", sans-serif;
+  --font-head: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --card-pad: 20px;
+  --card-gap: 24px;
+}
+html { font-size: 16px; }
+html.fs-large { font-size: 18px; }
+body { font-family: var(--font-body); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--tx-body); overflow-x: hidden; }
+h1, h2, h3, h4, .logo, .hub-center-word, .quote-line, .big-cheer, .ritual-text { font-family: var(--font-head); }
+.section h3 { color: #f7f3ff; }
+.screen-head h2, .result-block h3, .report-chapter h3, .ess-sec h3, .cat-group-title, .stamp-box h4, .pw-panel h3, .offer-card h3, #legal-body h3 { color: #f7f3ff; }
+.section { padding: 28px var(--card-pad); margin-bottom: var(--card-gap); }
+label { color: var(--tx-body); }
+.wizard-progress, .stage-progress { color: var(--tx-note); font-size: var(--fs-note); letter-spacing: 0.08em; }
+.moon-chip { color: var(--tx-body); border-color: rgba(244,241,250,0.45); }
+.cal-nav strong { color: var(--tx-body); }
+.note, .disclaimer, .subtitle, .meter-caption, .confirm-list .c-label { font-size: var(--fs-note); line-height: var(--lh-note); }
+.cat-desc, .cat-group-sub { font-size: var(--fs-note); }
+.tab-btn { font-size: var(--fs-note); }
+.weather-btn .w-label, .moon-cell .moon-lab, .cal-dow, .star-note { font-size: 0.75rem; }
+.ess-sec p, .report-chapter p, .col-body p, .phase-row p, .short-lines li, .src-row, .hub-strength, .hub-core, .rank-detail-box p { font-size: var(--fs-body); line-height: var(--lh-body); }
+.tsukiko-line { font-family: var(--font-head); font-size: var(--fs-body); background: rgba(212,181,255,0.07); border: 1px solid rgba(212,181,255,0.16); border-radius: 14px; padding: 12px 14px; }
+.result-basis { font-size: var(--fs-note); color: var(--tx-note); line-height: var(--lh-note); margin: 0 0 10px; }
+.badge-legend { font-size: var(--fs-note); color: var(--tx-note); line-height: var(--lh-note); border: 1px solid rgba(212,181,255,0.25); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; }
+.confirm-line { font-size: var(--fs-body); line-height: var(--lh-body); border: 1px solid rgba(212,181,255,0.3); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.confirm-line .edit-link { margin-left: auto; flex: none; }
+.date-selects { display: flex; gap: 8px; }
+.date-selects select { flex: 1 1 0; min-width: 0; }
+.fs-toggle { display: inline-flex; gap: 8px; }
+.fs-btn { border: 1px solid rgba(212,181,255,0.45); background: transparent; color: var(--text); border-radius: 999px; padding: 8px 18px; font: inherit; font-size: 0.9rem; cursor: pointer; min-height: 44px; }
+.fs-btn.selected { background: linear-gradient(135deg, #7b5cb8, #d4b5ff); color: #1a0a2e; font-weight: bold; border-color: transparent; }
+#profile-sheet { position: fixed; inset: 0; z-index: 150; background: rgba(4,2,10,0.72); display: flex; align-items: flex-end; justify-content: center; }
+#profile-sheet.hidden { display: none; }
+.quick-details { margin-top: 18px; border: 1px solid rgba(212,181,255,0.25); border-radius: 14px; padding: 6px 14px 14px; }
+.quick-details summary { cursor: pointer; padding: 10px 0 4px; font-size: 0.95rem; min-height: 44px; box-sizing: border-box; }
+.save-note { font-size: var(--fs-note); color: var(--tx-note); line-height: var(--lh-note); margin-top: 14px; }
+
+/* ===== v1.10 (Build 12): バッジ2軸（課金=右上 / 時間=左上） ===== */
+.badge { display: inline-flex; align-items: center; height: 23px; padding: 0 10px; border-radius: 999px; font-family: var(--font-body); font-size: var(--fs-note); font-weight: bold; line-height: 1; white-space: nowrap; margin-left: 6px; vertical-align: middle; }
+.badge-premium { background: linear-gradient(135deg, #e8cf8f, #f0d9a8); color: #2a1450; }
+.badge-buy { border: 1px solid var(--gold); color: var(--gold); background: rgba(10,6,18,0.35); }
+.badge-owned { background: rgba(212,181,255,0.3); color: #efe8ff; }
+.badge-time { border: 1px solid rgba(244,241,250,0.65); color: #f4f1fa; background: rgba(10,6,18,0.35); }
+.badge-stack { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+.badge-stack .badge { margin-left: 0; }
+.badge-stack.tl { left: 10px; align-items: flex-start; }
+.badge-stack.tr { right: 10px; align-items: flex-end; }
+.cat-item, .cat-feature, .cat-row { position: relative; }
+.cat-item.has-badges .cat-main { margin-top: 27px; }
 </style>
 </head>
 <body>
@@ -668,7 +726,78 @@ button.rank-row { cursor: pointer; }
       <div id="hearing-head">
         <h2 style="font-weight:normal; margin-top:0;">今夜、どの星の物語を読みますか。</h2>
         <p style="color:var(--muted); font-size:0.9rem; line-height:1.7; margin:0 0 6px;">ひとりで抱える必要はありません。いきなり答えを出すのではなく、まずは少しずつ聞かせてください。急がなくても、あなたのペースで。</p>
+        <p class="save-note" style="margin:0 0 6px;">最初だけ、あなたのことを聞かせてください。保存しておくと、次からはテーマと気持ちだけで読めます。</p>
       </div>
+      <div id="hearing-quick" class="hidden">
+        <div class="confirm-line"><span id="quick-profile-text"></span><button type="button" class="back-btn edit-link" id="quick-edit-profile">変更</button></div>
+        <p class="step-intro">プロフィールは保存されています。今夜は、テーマと気持ちだけ聞かせてください。</p>
+        <label>いま一番知りたいこと</label>
+        <select id="q-concern">
+          <option value="" selected>選んでください</option>
+          <option value="恋愛">恋愛・相手の気持ち</option>
+          <option value="仕事">仕事・キャリア</option>
+          <option value="人間関係">人間関係・家族</option>
+          <option value="自分">自分自身の本質</option>
+        </select>
+        <label>いまの気持ちに一番近いもの</label>
+        <div class="chip-group" id="q-feeling-chips">
+          <button type="button" class="chip" data-feeling="不安">不安</button>
+          <button type="button" class="chip" data-feeling="さみしい">さみしい</button>
+          <button type="button" class="chip" data-feeling="もやもや">もやもや</button>
+          <button type="button" class="chip" data-feeling="疲れた">疲れた</button>
+          <button type="button" class="chip" data-feeling="迷っている">迷っている</button>
+          <button type="button" class="chip" data-feeling="少し前向き">少し前向き</button>
+          <button type="button" class="chip" data-feeling="その他">その他</button>
+          <button type="button" class="chip" data-feeling="わからない">わからない</button>
+        </div>
+        <div id="quick-partner" class="hidden">
+          <label>相手について</label>
+          <div class="chip-group" id="q-partner-chips">
+            <button type="button" class="chip" data-pmode="prev">前回の相手</button>
+            <button type="button" class="chip" data-pmode="new">別の人</button>
+            <button type="button" class="chip" data-pmode="none">相手なし</button>
+          </div>
+          <p class="step-intro" id="q-partner-desc"></p>
+          <div id="q-partner-new" class="hidden">
+            <label>相手との関係</label>
+            <select id="q-relation">
+              <option value="恋人">恋人</option>
+              <option value="片想いの相手">片想いの相手</option>
+              <option value="夫婦・パートナー">夫婦・パートナー</option>
+              <option value="親">親</option>
+              <option value="子ども">子ども</option>
+              <option value="友人">友人</option>
+              <option value="職場の人">職場の人</option>
+              <option value="その他">その他</option>
+            </select>
+            <label>相手のお名前・ニックネーム（任意）</label>
+            <input type="text" id="q-partner-name" maxlength="15" placeholder="例：あかさ">
+            <label>相手の誕生日（任意）</label>
+            <div class="date-selects" id="q-other-birthday-wrap"><select id="q-other-birthday-y" aria-label="年"></select><select id="q-other-birthday-m" aria-label="月"></select><select id="q-other-birthday-d" aria-label="日"></select></div>
+        <input type="hidden" id="q-other-birthday">
+          </div>
+        </div>
+        <details class="quick-details" id="quick-details">
+          <summary>最近の出来事や願いも添える（任意）</summary>
+          <label>最近、心に残っている出来事（任意）</label>
+          <textarea id="q-event" rows="2" maxlength="300" placeholder="例：返信が減った、会うと優しいのに距離を感じる…"></textarea>
+          <label>いつ頃からですか</label>
+          <select id="q-since">
+            <option value="">未選択</option>
+            <option value="ここ数日">ここ数日</option>
+            <option value="ここ1か月ほど">ここ1か月ほど</option>
+            <option value="数か月">数か月</option>
+            <option value="半年以上">半年以上</option>
+          </select>
+          <label>どうなったらいいと思いますか（任意）</label>
+          <textarea id="q-hope" rows="2" maxlength="300" placeholder="例：安心して過ごせるようになりたい、背中を押してほしい…"></textarea>
+        </details>
+        <div class="wizard-nav">
+          <button type="button" class="primary" id="quick-go">確認画面へ</button>
+        </div>
+        <p class="save-note">入力した内容は、この端末にだけ保存されます。</p>
+      </div>
+
       <p class="wizard-progress" id="wizard-progress">今夜のお話 1/4</p>
 
       <div class="wizard-step" id="step-1">
@@ -714,7 +843,8 @@ button.rank-row { cursor: pointer; }
         <label>お名前・ニックネーム（任意）</label>
         <input type="text" id="user-name" maxlength="15" placeholder="例：こうへい">
         <label>あなたの誕生日</label>
-        <input type="date" id="birthday" required>
+        <div class="date-selects" id="birthday-wrap"><select id="birthday-y" aria-label="年"></select><select id="birthday-m" aria-label="月"></select><select id="birthday-d" aria-label="日"></select></div>
+        <input type="hidden" id="birthday">
         <label>血液型（任意）</label>
         <select id="blood">
           <option value="">未入力</option>
@@ -755,6 +885,7 @@ button.rank-row { cursor: pointer; }
           <p id="quiz-result" style="color:var(--gold); font-size:0.95rem; line-height:1.7;"></p>
         </div>
         <p class="pers-current" id="pers-current"></p>
+        <p class="save-note">誕生日などのプロフィールは、この端末にだけ保存されます。</p>
       </div>
 
       <div class="wizard-step hidden" id="step-4">
@@ -775,12 +906,13 @@ button.rank-row { cursor: pointer; }
           <label>相手のお名前・ニックネーム（任意）</label>
           <input type="text" id="partner-name" maxlength="15" placeholder="例：あかさ">
           <label>相手の誕生日（任意）</label>
-          <input type="date" id="other-birthday">
+          <div class="date-selects" id="other-birthday-wrap"><select id="other-birthday-y" aria-label="年"></select><select id="other-birthday-m" aria-label="月"></select><select id="other-birthday-d" aria-label="日"></select></div>
+        <input type="hidden" id="other-birthday">
           <p class="step-intro">相手の誕生日が分かれば、二人の関係を星から読み解きます。分からなければ空欄のままでかまいません。</p>
         </div>
       </div>
 
-      <div class="wizard-nav">
+      <div class="wizard-nav" id="wizard-nav">
         <button type="button" class="secondary hidden" id="wizard-back">戻る</button>
         <button type="button" class="primary" id="wizard-next">次へ</button>
       </div>
@@ -803,6 +935,7 @@ button.rank-row { cursor: pointer; }
 
   <!-- ===== Staged result ===== -->
   <section class="screen hidden" id="screen-result">
+    <p class="result-basis" id="result-basis">登録されたあなたの情報をもとに、6つの占術を重ねて読みました</p>
     <p class="stage-progress" id="stage-progress"></p>
     <div class="section stage-card" id="stage-card"></div>
     <div class="stage-nav">
@@ -883,7 +1016,7 @@ button.rank-row { cursor: pointer; }
     </div>
 
     <div class="section entry-card">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今夜の鑑定</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今夜の鑑定</h3>
       <p style="font-size:0.92rem; line-height:1.8;">気になることを、まず聞かせてください。聞いてから、星を読みます。</p>
       <button type="button" class="primary" id="home-start-reading">鑑定をはじめる</button>
     </div>
@@ -891,12 +1024,12 @@ button.rank-row { cursor: pointer; }
     <button type="button" class="reflect-strip" id="home-reflect-btn"><span id="home-reflect-body"></span></button>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今夜のおすすめ</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今夜のおすすめ</h3>
       <div class="menu-cards" id="home-recommend"></div>
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">読み物の棚</h3>
+      <h3 style="font-weight:normal; margin-top:0;">読み物の棚</h3>
       <div id="home-column"></div>
     </div>
 
@@ -917,6 +1050,7 @@ button.rank-row { cursor: pointer; }
     <div class="section">
       <h2 style="font-weight:normal; margin-top:0;">鑑定</h2>
       <p style="font-size:0.92rem; line-height:1.8;">星詠みの鑑定は「かさね星読み」。いくつもの占いを重ね、重なったテーマを読みます。気になる棚から、静かに開いてください。</p>
+      <p class="badge-legend" id="catalog-legend">金の印は有料のものです。購入済みの鑑定には『✓ 購入済み』が付きます。印のないものは、すべて無料です</p>
       <div id="catalog-body"></div>
     </div>
   </section>
@@ -924,7 +1058,7 @@ button.rank-row { cursor: pointer; }
   <!-- ===== Today tab ===== -->
   <section class="screen hidden" id="screen-today">
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今夜の星便り</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今夜の星便り</h3>
       <div id="today-letter"></div>
     </div>
     <div class="section">
@@ -938,28 +1072,28 @@ button.rank-row { cursor: pointer; }
       <p class="meter-caption">重なりの強さ：今夜の中心の言葉に、どれだけの星が集まったかを示す目安です</p>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今週の星</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今週の星</h3>
       <p id="week-full" style="line-height:1.9;"></p>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">時間帯の流れ</h3>
+      <h3 style="font-weight:normal; margin-top:0;">時間帯の流れ</h3>
       <div id="today-phases"></div>
     </div>
     <div class="section" id="today-compat-section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今日の相性</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今日の相性</h3>
       <div id="today-compat-body"></div>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今月の運勢</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今月の運勢</h3>
       <div id="today-monthly"></div>
       <button type="button" class="ghost" id="today-monthly-btn" style="margin-top:10px;">今月の運勢をくわしく読む</button>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今日のひとこと</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今日のひとこと</h3>
       <p id="today-hitokoto" style="line-height:1.85;"></p>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">明日の運勢</h3>
+      <h3 style="font-weight:normal; margin-top:0;">明日の運勢</h3>
       <div id="today-tomorrow"></div>
     </div>
     <div class="section today-closing" id="today-closing"></div>
@@ -1039,7 +1173,7 @@ button.rank-row { cursor: pointer; }
       <div id="cal-day-detail"></div>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">今日のひとこと</h3>
+      <h3 style="font-weight:normal; margin-top:0;">今日のひとこと</h3>
       <p id="cal-hitokoto" style="line-height:1.85;"></p>
       <div id="cal-today-summary"></div>
       <button type="button" class="primary" id="cal-write">今日の振り返りを記入する</button>
@@ -1054,16 +1188,17 @@ button.rank-row { cursor: pointer; }
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星の記録帳</h3>
+      <h3 style="font-weight:normal; margin-top:0;">星の記録帳</h3>
       <div id="mp-record"></div>
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">あなたのプロフィール</h3>
+      <h3 style="font-weight:normal; margin-top:0;">あなたのプロフィール</h3>
       <label>お名前・ニックネーム（任意）</label>
       <input type="text" id="mp-name" maxlength="15" placeholder="例：こうへい">
       <label>あなたの誕生日</label>
-      <input type="date" id="mp-birthday">
+      <div class="date-selects" id="mp-birthday-wrap"><select id="mp-birthday-y" aria-label="年"></select><select id="mp-birthday-m" aria-label="月"></select><select id="mp-birthday-d" aria-label="日"></select></div>
+        <input type="hidden" id="mp-birthday">
       <label>血液型（任意）</label>
       <select id="mp-blood">
         <option value="">未入力</option>
@@ -1094,7 +1229,7 @@ button.rank-row { cursor: pointer; }
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">相手の情報</h3>
+      <h3 style="font-weight:normal; margin-top:0;">相手の情報</h3>
       <div id="mp-partner-view"></div>
       <label>相手との関係</label>
       <select id="mp-relation">
@@ -1111,16 +1246,17 @@ button.rank-row { cursor: pointer; }
       <label>相手のお名前・ニックネーム（任意）</label>
       <input type="text" id="mp-partner-name" maxlength="15" placeholder="例：あかさ">
       <label>相手の誕生日（任意）</label>
-      <input type="date" id="mp-partner-birthday">
+      <div class="date-selects" id="mp-partner-birthday-wrap"><select id="mp-partner-birthday-y" aria-label="年"></select><select id="mp-partner-birthday-m" aria-label="月"></select><select id="mp-partner-birthday-d" aria-label="日"></select></div>
+        <input type="hidden" id="mp-partner-birthday">
       <button type="button" class="primary" id="mp-save-partner">相手の情報を保存</button>
       <p class="disclaimer" id="mp-partner-note"></p>
     </div>
 
         <div class="section" id="mp-premium-section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星詠みプレミアム</h3>
+      <h3 style="font-weight:normal; margin-top:0;">星詠みプレミアム</h3>
       <div id="mp-premium-body"></div>
     </div> <div class="section" id="mp-privacy">
-<h3 style="color:var(--gold); font-weight:normal; margin-top:0;">記録とプライバシー</h3>
+<h3 style="font-weight:normal; margin-top:0;">記録とプライバシー</h3>
 <p style="font-size:0.92rem; line-height:1.8;">記録はこの端末の中だけにあります。プロフィール・鑑定結果・振り返りの記録は、外部のサーバーへ送られることなく、この端末の中でだけ処理と保存をしています。</p>
 <p style="font-size:0.92rem; line-height:1.8;">アプリを削除すると、記録は消えてしまいます。機種変更のときなどに備えて、記録をファイルに書き出しておけます。書き出した記録は、あなたのものです。</p>
 <button type="button" class="ghost" id="mp-export">記録を書き出す</button>
@@ -1141,24 +1277,30 @@ button.rank-row { cursor: pointer; }
 </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">通知について</h3>
+      <h3 style="font-weight:normal; margin-top:0;">表示</h3>
+      <div class="mp-row"><span class="mp-label">文字の大きさ</span><span class="fs-toggle"><button type="button" class="fs-btn" data-fs="standard">標準</button><button type="button" class="fs-btn" data-fs="large">大</button></span></div>
+      <p class="disclaimer">文字の大きさは、この端末にだけ保存されます。</p>
+    </div>
+
+    <div class="section">
+      <h3 style="font-weight:normal; margin-top:0;">通知について</h3>
       <p style="font-size:0.92rem; line-height:1.8;">毎晩20時ごろ、「今日の星」のお知らせをお届けします。通知のオン・オフは、端末の「設定」アプリ →「星詠み」→「通知」から変更できます。</p>
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星詠みについて</h3>
+      <h3 style="font-weight:normal; margin-top:0;">星詠みについて</h3>
       <div class="mp-row"><span class="mp-label">星詠みとかさね星読み</span><button type="button" class="back-btn" id="mp-open-method">見る</button></div>
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">規約・ポリシー</h3>
+      <h3 style="font-weight:normal; margin-top:0;">規約・ポリシー</h3>
       <div class="mp-row"><span class="mp-label">利用規約</span><button type="button" class="back-btn" id="mp-open-terms">見る</button></div>
       <div class="mp-row"><span class="mp-label">プライバシーポリシー</span><button type="button" class="back-btn" id="mp-open-privacy">見る</button></div>
 <div class="mp-row"><span class="mp-label">特定商取引法に基づく表記</span><button type="button" class="back-btn" id="mp-open-tokusho">見る</button></div>
     </div>
 
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">データの削除</h3>
+      <h3 style="font-weight:normal; margin-top:0;">データの削除</h3>
       <p style="font-size:0.92rem; line-height:1.8;">この端末に保存された星詠みのデータ（プロフィール、鑑定結果、振り返りの記録）をすべて削除します。</p>
       <button type="button" class="danger-btn" id="mp-delete">端末内のデータをすべて削除</button>
       <div id="mp-delete-confirm" class="hidden">
@@ -1177,13 +1319,13 @@ button.rank-row { cursor: pointer; }
     </div>
     <div class="section">
       <img data-mascot alt="星詠みの子" class="character">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">月子と、この場所のこと</h3>
+      <h3 style="font-weight:normal; margin-top:0;">月子と、この場所のこと</h3>
       <p style="line-height:1.9;">わたしは月子。夜空の小さな観測所で、星の声を集めている案内役です。</p>
       <p style="line-height:1.9;">星の声は、ひとつでは小さくても、重なると強くなります。ある晩、その重なりがいちばん明るく光ることに気づいてから、わたしは「重なったところだけを読む」ようになりました。それが、星詠みの読み方です。</p>
       <p class="disclaimer">月子は、星詠みの案内役として生まれたキャラクターです。実在の占い師ではありません。権威ではなく、読み方の透明さでお応えする場所でありたいと思っています。</p>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">かさね星読みの読み方</h3>
+      <h3 style="font-weight:normal; margin-top:0;">かさね星読みの読み方</h3>
       <div id="method-diagram"></div>
       <p style="line-height:1.9;">ひとつの占いは、ひとつの星の光。星詠みは六つの光を重ね、重なったところだけを読みます。重なったテーマは、あなたの「核」に近いものです。</p>
       <ul class="short-lines">
@@ -1196,7 +1338,7 @@ button.rank-row { cursor: pointer; }
       </ul>
     </div>
     <div class="section">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星詠みの約束</h3>
+      <h3 style="font-weight:normal; margin-top:0;">星詠みの約束</h3>
       <ul class="promise-list">
         <li>結果は、最初から全部見せます。隠して焦らすことはしません。</li>
         <li>不安を煽りません。未来を断言する言葉も使いません。</li>
@@ -1226,6 +1368,48 @@ button.rank-row { cursor: pointer; }
   </div>
 </div>
 
+<!-- profile edit sheet (Build 12) -->
+<div id="profile-sheet" class="hidden">
+  <div class="stamp-panel">
+    <h3 style="margin:0; font-weight:normal;">プロフィールの変更</h3>
+    <label>お名前・ニックネーム（任意）</label>
+    <input type="text" id="ps-name" maxlength="15" placeholder="例：こうへい">
+    <label>あなたの誕生日</label>
+    <div class="date-selects" id="ps-birthday-wrap"><select id="ps-birthday-y" aria-label="年"></select><select id="ps-birthday-m" aria-label="月"></select><select id="ps-birthday-d" aria-label="日"></select></div>
+        <input type="hidden" id="ps-birthday">
+    <label>血液型（任意）</label>
+    <select id="ps-blood">
+      <option value="">未入力</option>
+      <option>A</option><option>B</option><option>O</option><option>AB</option>
+    </select>
+    <label>パーソナリティ（任意）</label>
+    <select id="ps-personality">
+      <option value="">未設定</option>
+      <option value="INTJ">INTJ 建築家</option>
+      <option value="INTP">INTP 論理学者</option>
+      <option value="ENTJ">ENTJ 指揮官</option>
+      <option value="ENTP">ENTP 討論者</option>
+      <option value="INFJ">INFJ 提唱者</option>
+      <option value="INFP">INFP 仲介者</option>
+      <option value="ENFJ">ENFJ 主人公</option>
+      <option value="ENFP">ENFP 運動家</option>
+      <option value="ISTJ">ISTJ 管理者</option>
+      <option value="ISFJ">ISFJ 擁護者</option>
+      <option value="ESTJ">ESTJ 幹部</option>
+      <option value="ESFJ">ESFJ 領事</option>
+      <option value="ISTP">ISTP 巨匠</option>
+      <option value="ISFP">ISFP 冒険者</option>
+      <option value="ESTP">ESTP 起業家</option>
+      <option value="ESFP">ESFP エンターテイナー</option>
+    </select>
+    <p class="save-note">プロフィールは、この端末にだけ保存されます。</p>
+    <p id="ps-error" hidden style="color:#f0a8c0; font-size:0.9rem; line-height:1.6;"></p>
+    <button type="button" class="primary" id="ps-save">保存する</button>
+    <button type="button" class="ghost" id="ps-close">閉じる</button>
+  </div>
+</div>
+
+
 <!-- legal viewer -->
 <div id="legal-viewer" class="hidden">
   <div class="legal-head">
@@ -1243,7 +1427,7 @@ button.rank-row { cursor: pointer; }
       <h2 id="report-title">レポート</h2>
     </div>
     <div class="section" id="report-toc-wrap">
-      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">目次</h3>
+      <h3 style="font-weight:normal; margin-top:0;">目次</h3>
       <ul class="report-toc" id="report-toc"></ul>
     </div>
     <div class="section">
@@ -1652,6 +1836,7 @@ window.__hyStoreReceive = function(state){
 window.__hyStoreResult = function(res){
   if(!res) return;
   if(res.action === "purchase"){
+    hyBuyBusy = false;
     if(res.ok){
       closePaywall();
       toast(res.productId === HY_PRODUCTS.monthly ? "プレミアムがはじまりました" : "鑑定が開きました");
@@ -1717,9 +1902,13 @@ const HY_PAIR_CHAPTERS = [
 function openSingleReading(key){
   openReport(key === "self" ? "selfsingle" : "pairsingle", null, "reading");
 }
+let hyBuyBusy = false;
 function hyBuy(key){
+  if(hyBuyBusy) return;
   if(!hyHasStore()){ toast("購入はアプリ版でご利用いただけます"); return; }
+  hyBuyBusy = true;
   hyStorePost({ action: "purchase", productId: HY_PRODUCTS[key] });
+  setTimeout(() => { hyBuyBusy = false; }, 4000);
 }
 function hyRestore(){
   if(!hyHasStore()){ toast("復元はアプリ版でご利用いただけます"); return; }
@@ -1781,9 +1970,9 @@ function renderPaywall(){
     body.appendChild(el("p", "pw-sub", "日々の星読みを、あなただけの記録に。"));
     const lines = el("div", "pw-lines");
     [
-      "今夜の鑑定を、もう少し深く読む章が開きます",
-      "七夜の星便りと、月の星の手帖が届きます",
-      "これまでの記録を、並べて比べられます（溜まるほど深まります）"
+      "今夜の鑑定を、もっと深く ― 深く読む章が開きます",
+      "七夜・一か月を振り返る ― 七夜の星便り（7日分）と、月の星の手帖が届きます",
+      "過去の自分と比べる ― 30日・90日・180日の記録を、並べて比べられます"
     ].forEach(t => {
       const p = el("p", "pw-line");
       p.appendChild(el("span", "pw-star", "✦"));
@@ -1793,6 +1982,8 @@ function renderPaywall(){
     body.appendChild(lines);
     body.appendChild(el("p", "pw-note", "毎日読む必要はありません。読まなかった日の分も、記録は静かに残ります。"));
     body.appendChild(el("p", "pw-note", "単品の保存版鑑定（¥480・¥980）は含まれません。"));
+    body.appendChild(el("p", "pw-note", "無料の鑑定結果は、これまでどおりそのまま楽しめます。"));
+    body.appendChild(el("p", "pw-note", "金の印は有料のものです。購入済みの鑑定には『✓ 購入済み』が付きます。印のないものは、すべて無料です"));
     const price = el("p", "pw-price");
     price.appendChild(document.createTextNode(`${hyPrice("monthly")}／月（税込）・毎月自動更新`));
     const small = el("small", "", "12か月契約ではなく、毎月自動更新です。12か月続けた場合は合計¥3,600です。解約はアプリの設定から、Appleの管理画面でいつでも行えます。");
@@ -1825,9 +2016,10 @@ function renderPaywall(){
   } else {
     const price = el("p", "pw-price");
     price.appendChild(document.createTextNode(`${hyPrice(hyPwMode)}（税込）・買い切り`));
-    price.appendChild(el("small", "", "自動更新はありません。一度購入すると、この鑑定がずっと使えます。生成した鑑定はこの端末に保存されます。"));
+    price.appendChild(el("small", "", "自動更新はありません。一度の購入で、いつでも読み返せます。生成した鑑定はこの端末に保存されます。"));
     body.appendChild(price);
     body.appendChild(el("p", "pw-note", "月額プレミアムには含まれない、買い切りの鑑定です。"));
+    body.appendChild(el("p", "pw-note", "金の印は有料のものです。購入済みの鑑定には『✓ 購入済み』が付きます。印のないものは、すべて無料です"));
     body.appendChild(pwButton(`${hyPrice(hyPwMode)}で読む`, "primary", () => hyBuy(hyPwMode)));
     body.appendChild(pwButton("今は閉じる", "ghost", closePaywall));
   }
@@ -2023,8 +2215,14 @@ let activeTab = "home";
 let flowMode = "firstrun"; // "firstrun" | "tab"
 
 function showScreen(id){
-  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("hidden", s.id !== id));
+  // Build 12: 遷移の残像対策。まず対象以外をすべて隠し、レイアウトを確定させて
+  // スクロールを戻してから、対象だけを表示する（両画面が同時に見える状態を作らない）。
+  const target = $(id);
+  document.querySelectorAll(".screen").forEach(s => { if(s !== target) s.classList.add("hidden"); });
+  void document.body.offsetHeight;
   scrollTop();
+  if(target) target.classList.remove("hidden");
+  void document.body.offsetHeight;
 }
 function updateTabbar(){
   const bar = $("tabbar");
@@ -2131,8 +2329,11 @@ function showStep(n){
   hearing.step = n;
   for(let i = 1; i <= 4; i++){
     const s = $("step-" + i);
-    if(s) s.classList.toggle("hidden", i !== n);
+    if(s && i !== n) s.classList.add("hidden");
   }
+  void document.body.offsetHeight;
+  const cur = $("step-" + n);
+  if(cur) cur.classList.remove("hidden");
   const prog = $("wizard-progress");
   if(prog) prog.textContent = `今夜のお話 ${n}/4`;
   const head = $("hearing-head");
@@ -2237,11 +2438,191 @@ function buildQuiz(){
     wrap.appendChild(box);
   });
 }
+// ===== Build 12 (v1.10): 入力フローの短縮 =====
+let hearingMode = "wizard"; // "wizard"（初回フル） | "quick"（2回目以降の1画面）
+const quick = { partnerMode: "prev" };
+function profileSaved(){ return !!getProfile().birthday; }
 function startHearing(context){
   flowMode = context;
   const err = $("form-error"); if(err) err.hidden = true;
-  showStep(1);
+  if(profileSaved()) enterQuickHearing(); else enterWizardHearing();
   showScreen("screen-hearing");
+}
+function enterWizardHearing(){
+  hearingMode = "wizard";
+  const q = $("hearing-quick"); if(q) q.classList.add("hidden");
+  const prog = $("wizard-progress"); if(prog) prog.classList.remove("hidden");
+  const nav = $("wizard-nav"); if(nav) nav.classList.remove("hidden");
+  showStep(1);
+}
+function quickProfileText(){
+  const p = getProfile();
+  if(!p.birthday) return "";
+  const [y, m, d] = p.birthday.split("-").map(Number);
+  return `${y}年${m}月${d}日生まれ${p.blood ? "・" + p.blood + "型" : ""}で読みます`;
+}
+function enterQuickHearing(){
+  hearingMode = "quick";
+  const q = $("hearing-quick"); if(q) q.classList.remove("hidden");
+  const head = $("hearing-head"); if(head) head.classList.add("hidden");
+  const prog = $("wizard-progress"); if(prog) prog.classList.add("hidden");
+  const nav = $("wizard-nav"); if(nav) nav.classList.add("hidden");
+  for(let i = 1; i <= 4; i++){ const s = $("step-" + i); if(s) s.classList.add("hidden"); }
+  const t = $("quick-profile-text"); if(t) t.textContent = quickProfileText();
+  syncQuickPartnerVisibility();
+}
+function quickPartnerThemed(){
+  const c = $("q-concern") ? $("q-concern").value : "";
+  return c === "恋愛" || c === "人間関係";
+}
+function syncQuickPartnerVisibility(){
+  const wrap = $("quick-partner"); if(!wrap) return;
+  const themed = quickPartnerThemed();
+  wrap.classList.toggle("hidden", !themed);
+  if(!themed) return;
+  const pt = getPartner();
+  const hasPrev = !!(pt.relation && pt.relation !== "なし");
+  const prevChip = document.querySelector('#q-partner-chips .chip[data-pmode="prev"]');
+  if(prevChip) prevChip.classList.toggle("hidden", !hasPrev);
+  if(!hasPrev && quick.partnerMode === "prev") quick.partnerMode = "new";
+  document.querySelectorAll("#q-partner-chips .chip").forEach(c => c.classList.toggle("selected", c.dataset.pmode === quick.partnerMode));
+  const desc = $("q-partner-desc");
+  if(desc){
+    if(quick.partnerMode === "prev" && hasPrev) desc.textContent = `前回の相手（${pt.relation}${pt.name ? "：" + pt.name + "さん" : ""}）で読みます。`;
+    else if(quick.partnerMode === "new") desc.textContent = hasPrev ? "別の人のことを聞かせてください。" : "相手のことを聞かせてください。";
+    else desc.textContent = "相手なしで読みます。";
+  }
+  const nw = $("q-partner-new"); if(nw) nw.classList.toggle("hidden", quick.partnerMode !== "new");
+}
+function syncQuickToForm(){
+  const p = getProfile();
+  $("concern").value = $("q-concern").value;
+  $("event").value = $("q-event").value;
+  $("since").value = $("q-since").value;
+  $("hope").value = $("q-hope").value;
+  $("user-name").value = p.name || "";
+  setDateValue("birthday", p.birthday || "");
+  $("blood").value = p.blood || "";
+  if(p.personality){ setPersMode("select"); $("personality").value = p.personality; hearing.personality = p.personality; syncPersCurrent(); }
+  else hearing.personality = "";
+  if(quickPartnerThemed() && quick.partnerMode === "new"){
+    $("relation").value = $("q-relation").value;
+    $("partner-name").value = $("q-partner-name").value;
+    setDateValue("other-birthday", $("q-other-birthday").value || "");
+  } else if(quickPartnerThemed() && quick.partnerMode === "none"){
+    $("relation").value = "なし";
+    $("partner-name").value = "";
+    setDateValue("other-birthday", "");
+  } else {
+    const pt = getPartner();
+    $("relation").value = pt.relation || "なし";
+    $("partner-name").value = pt.name || "";
+    setDateValue("other-birthday", pt.birthday || "");
+  }
+  const pw = $("partner-wrap");
+  if(pw) pw.classList.toggle("hidden", $("relation").value === "なし");
+}
+function quickGo(){
+  const err = $("form-error"); if(err) err.hidden = true;
+  if(!$("q-concern").value){ formError("まず「いま一番知りたいこと」を選んでください。テーマが決まると、星の読み方も定まります。"); return; }
+  if(quickPartnerThemed() && quick.partnerMode === "new"){
+    const ob = $("q-other-birthday").value;
+    if(ob && !validPastDate(ob)){ formError("相手の誕生日は、過去の日付で入力してください。"); return; }
+  }
+  syncQuickToForm();
+  buildConfirm();
+  showScreen("screen-confirm");
+}
+// --- プロフィール編集シート（確認の一行の［変更］からその場で開く） ---
+function openProfileSheet(){
+  const p = getProfile();
+  $("ps-name").value = p.name || "";
+  setDateValue("ps-birthday", p.birthday || "");
+  $("ps-blood").value = p.blood || "";
+  $("ps-personality").value = p.personality || "";
+  const e = $("ps-error"); if(e) e.hidden = true;
+  $("profile-sheet").classList.remove("hidden");
+}
+function closeProfileSheet(){ $("profile-sheet").classList.add("hidden"); }
+function saveProfileSheet(){
+  const bd = $("ps-birthday").value;
+  const e = $("ps-error");
+  if(!validPastDate(bd)){ if(e){ e.textContent = "誕生日が未入力か、未来の日付になっています。過去の日付で入力してください。"; e.hidden = false; } return; }
+  const np = { name: $("ps-name").value.trim().slice(0, 15), blood: $("ps-blood").value, personality: $("ps-personality").value, birthday: bd };
+  saveProfile(np);
+  $("user-name").value = np.name;
+  setDateValue("birthday", np.birthday);
+  $("blood").value = np.blood;
+  if(np.personality){ setPersMode("select"); $("personality").value = np.personality; hearing.personality = np.personality; syncPersCurrent(); }
+  const t = $("quick-profile-text"); if(t) t.textContent = quickProfileText();
+  closeProfileSheet();
+  toast("プロフィールを保存しました");
+}
+// --- 日付プルダウン（年月日・日本語）: hidden input の値が正で、select はその表示と編集を担う ---
+const DATE_PREFIXES = ["birthday", "other-birthday", "mp-birthday", "mp-partner-birthday", "ps-birthday", "q-other-birthday"];
+function buildDateSelects(prefix){
+  const ys = $(prefix + "-y"), ms = $(prefix + "-m"), ds = $(prefix + "-d");
+  if(!ys || !ms || !ds || ys.options.length) return;
+  const add = (sel, v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add(ys, "", "年"); const nowY = new Date().getFullYear();
+  for(let y = nowY; y >= 1920; y--) add(ys, String(y), `${y}年`);
+  add(ms, "", "月"); for(let m = 1; m <= 12; m++) add(ms, String(m), `${m}月`);
+  add(ds, "", "日"); for(let d = 1; d <= 31; d++) add(ds, String(d), `${d}日`);
+  [ys, ms, ds].forEach(s => s.addEventListener("change", () => syncDateFromSelects(prefix)));
+}
+function syncDateFromSelects(prefix){
+  const ys = $(prefix + "-y"), ms = $(prefix + "-m"), ds = $(prefix + "-d"), h = $(prefix);
+  if(!ys || !ms || !ds || !h) return;
+  const y = ys.value, m = ms.value; let d = ds.value;
+  if(y && m && d){
+    const maxD = new Date(Number(y), Number(m), 0).getDate();
+    if(Number(d) > maxD){ d = String(maxD); ds.value = d; }
+    h.value = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  } else h.value = "";
+}
+function syncSelectsFromDate(prefix){
+  const ys = $(prefix + "-y"), ms = $(prefix + "-m"), ds = $(prefix + "-d"), h = $(prefix);
+  if(!ys || !ms || !ds || !h || !ys.options.length) return;
+  const parts = (h.value || "").split("-");
+  ys.value = parts[0] || "";
+  ms.value = parts[1] ? String(Number(parts[1])) : "";
+  ds.value = parts[2] ? String(Number(parts[2])) : "";
+}
+function setDateValue(prefix, v){
+  const h = $(prefix); if(h) h.value = v || "";
+  syncSelectsFromDate(prefix);
+}
+// --- 文字の大きさ（標準／大） ---
+function applyFontSize(){
+  const v = hyStore.get("fontSize") === "large" ? "large" : "standard";
+  document.documentElement.classList.toggle("fs-large", v === "large");
+  document.querySelectorAll(".fs-btn").forEach(b => b.classList.toggle("selected", b.dataset.fs === v));
+}
+function setFontSize(v){
+  hyStore.set("fontSize", v === "large" ? "large" : "standard");
+  applyFontSize();
+}
+function wireBuild12(){
+  DATE_PREFIXES.forEach(p => { buildDateSelects(p); syncSelectsFromDate(p); });
+  applyFontSize();
+  document.querySelectorAll(".fs-btn").forEach(b => b.addEventListener("click", () => setFontSize(b.dataset.fs)));
+  document.querySelectorAll("#q-feeling-chips .chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      hearing.feeling = chip.dataset.feeling || "";
+      document.querySelectorAll("#q-feeling-chips .chip").forEach(c => c.classList.toggle("selected", c === chip));
+    });
+  });
+  const qc = $("q-concern");
+  if(qc) qc.addEventListener("change", syncQuickPartnerVisibility);
+  document.querySelectorAll("#q-partner-chips .chip").forEach(chip => {
+    chip.addEventListener("click", () => { quick.partnerMode = chip.dataset.pmode || "prev"; syncQuickPartnerVisibility(); });
+  });
+  const qg = $("quick-go"); if(qg) qg.addEventListener("click", quickGo);
+  const qe = $("quick-edit-profile"); if(qe) qe.addEventListener("click", openProfileSheet);
+  const psv = $("ps-save"); if(psv) psv.addEventListener("click", saveProfileSheet);
+  const pcl = $("ps-close"); if(pcl) pcl.addEventListener("click", closeProfileSheet);
+  const sheet = $("profile-sheet");
+  if(sheet) sheet.addEventListener("click", (ev) => { if(ev.target === sheet) closeProfileSheet(); });
 }
 
 // ===== 入力の収集と保存 =====
@@ -2926,7 +3307,7 @@ const DEEP_CLOSE_LINES = [
 ];
 function deepCoreCard(inp, snap, coreTop, relation){
   const card = el("div", "stage-inner"); card.dataset.card = "deep-core";
-  card.appendChild(el("h3", "", "✦ 深い読み ― 核と今夜 ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+  card.appendChild(el("h3", "", "✦ 深い読み ― 核と今夜 ✦")).style.cssText = "color:#f7f3ff;font-weight:normal;margin-top:0;";
   const lines = [];
   const relFn = DEEP_RELATION_LINES[relation] || DEEP_RELATION_LINES["default"];
   if(coreTop && snap.center) lines.push(relFn(coreTop, snap.center));
@@ -2938,7 +3319,7 @@ function deepCoreCard(inp, snap, coreTop, relation){
 }
 function deepMethodsCard(inp, snap){
   const card = el("div", "stage-inner"); card.dataset.card = "deep-methods";
-  card.appendChild(el("h3", "", "✦ 深い読み ― 星ごと ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+  card.appendChild(el("h3", "", "✦ 深い読み ― 星ごと ✦")).style.cssText = "color:#f7f3ff;font-weight:normal;margin-top:0;";
   const lines = [];
   Object.entries(snap.kwByMethod || {}).forEach(([method, words]) => {
     if(!words || !words.length) return;
@@ -2957,7 +3338,7 @@ function deepMethodsCard(inp, snap){
 }
 function deepPreviewCard(inp, snap, coreTop){
   const card = el("div", "stage-inner"); card.dataset.card = "deep-preview";
-  card.appendChild(el("h3", "", "✦ もう少し深く ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+  card.appendChild(el("h3", "", "✦ もう少し深く ✦")).style.cssText = "color:#f7f3ff;font-weight:normal;margin-top:0;";
   card.appendChild(el("p", "", "今夜の鑑定には、もう少し深く読む章があります。")).style.lineHeight = "1.85";
   const list = el("div", "pw-lines");
   const row1 = el("p", "pw-line");
@@ -2972,6 +3353,7 @@ function deepPreviewCard(inp, snap, coreTop){
   if(snap.center && DEEP_CENTER_LINES[snap.center]){
     card.appendChild(el("p", "pw-note", DEEP_CENTER_LINES[snap.center][0]));
   }
+  card.appendChild(el("p", "pw-note", "金の印は有料のものです。印のないものは、すべて無料です"));
   const b = el("button", "ghost", "プレミアムについて見る");
   b.type = "button";
   b.style.marginTop = "12px";
@@ -3017,7 +3399,7 @@ function buildResultCards(inp){
   // 0. 安全カード（自由記述に危機語があるときだけ、占いの前に静かに置く）
   if(hasCrisisWord(inp)){
     const card = el("div", "stage-inner safety-card"); card.dataset.card = "safety";
-    card.appendChild(el("h3", "", "✦ ひとつだけ、先に ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    card.appendChild(el("h3", "", "✦ ひとつだけ、先に ✦")).style.cssText = "color:#f7f3ff;font-weight:normal;margin-top:0;";
     const p1 = el("p", "", "書いてくれた言葉の中に、とても重い気持ちが映っていました。星を読む前に、ひとつだけ伝えます。");
     p1.style.lineHeight = "1.9";
     card.appendChild(p1);
@@ -3042,7 +3424,7 @@ function buildResultCards(inp){
     const headRow = el("div", "card-head-row");
     headRow.appendChild(tsukikoFace(40));
     const h3 = el("h3", "", "✦ 月子から ✦");
-    h3.style.cssText = "color:var(--gold);font-weight:normal;margin:0;";
+    h3.style.cssText = "color:#f7f3ff;font-weight:normal;margin:0;";
     headRow.appendChild(h3);
     card.appendChild(headRow);
     const paras = [];
@@ -3070,7 +3452,7 @@ function buildResultCards(inp){
   // 2. 今夜の重なり（ハブ）: 中心語／核1行／関係の読み／入力が動かしたもの／図解／もうひとつの星
   {
     const card = el("div", "stage-inner"); card.dataset.card = "summary";
-    card.appendChild(el("h3", "", "✦ 今夜の重なり ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    card.appendChild(el("h3", "", "✦ 今夜の重なり ✦")).style.cssText = "color:#f7f3ff;font-weight:normal;margin-top:0;";
     const seedBase = `${inp.birthday}|${snap.dateKey}`;
     if(snap.center){
       // 今夜の中心語
@@ -3284,7 +3666,7 @@ function buildResultCards(inp){
   // 10. かさね星読み（今夜の集計の内訳。テーマ・今日・気持ちの寄りもここに出所を示す）
   {
     const card = el("div", "stage-inner"); card.dataset.card = "synthesis";
-    card.appendChild(el("h3", "", "✦ かさね星読み ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    card.appendChild(el("h3", "", "✦ かさね星読み ✦")).style.cssText = "color:#f7f3ff;font-weight:normal;margin-top:0;";
     card.appendChild(el("p", "synth-note", "いくつもの占いを重ね、重なったところだけを読む——それが星詠みの「かさね星読み」です。今夜は、テーマと今日の星と、あなたの気持ちも一緒に重ねました。"));
     const tScore = snap.score || {};
     const tMethods = {};
@@ -3364,7 +3746,7 @@ function buildResultCards(inp){
     const headRow = el("div", "card-head-row");
     headRow.appendChild(tsukikoFace(40));
     const h3 = el("h3", "", "✦ 今夜の締めに ✦");
-    h3.style.cssText = "color:var(--gold);font-weight:normal;margin:0;";
+    h3.style.cssText = "color:#f7f3ff;font-weight:normal;margin:0;";
     headRow.appendChild(h3);
     card.appendChild(headRow);
     // 総括: 今夜の重なり（可変層）と核（静的層）を分けて、短い行で置く
@@ -3909,12 +4291,14 @@ function renderMypage(){
   }
   $("mp-name").value = prof.name || "";
   $("mp-birthday").value = prof.birthday || "";
+  syncSelectsFromDate("mp-birthday");
   $("mp-blood").value = prof.blood || "";
   $("mp-personality").value = prof.personality || "";
   const partner = getPartner();
   $("mp-relation").value = partner.relation || "なし";
   $("mp-partner-name").value = partner.name || "";
   $("mp-partner-birthday").value = partner.birthday || "";
+  syncSelectsFromDate("mp-partner-birthday");
   const view = $("mp-partner-view");
   view.replaceChildren();
   const row = el("div", "mp-row");
@@ -4267,6 +4651,12 @@ function tonightPickId(){
   CATALOG.forEach(g => { if(!g.chips) g.items.forEach(it => ids.push(it.id)); });
   return ids[seededIndex(`${localDateKey()}|tonight-pick`, ids.length)];
 }
+function payBadgeEl(it){
+  if(!it.paid || !HY_APP_BUILD) return null;
+  if(hyOwns(it.paid)) return el("span", "badge badge-owned", "✓ 購入済み");
+  if(it.paid === "monthly") return el("span", "badge badge-premium", "✦ プレミアム");
+  return el("span", "badge badge-buy", `買い切り ${hyPrice(it.paid)}`);
+}
 function catalogItemEl(it, from, feature){
   const b = el("button", "cat-item" + (feature ? " cat-feature" : " cat-row"));
   b.type = "button";
@@ -4274,9 +4664,23 @@ function catalogItemEl(it, from, feature){
   const main = el("span", "cat-main");
   if(getReadMarks()[it.id]) main.appendChild(el("span", "read-star", "✦"));
   main.appendChild(el("span", "cat-name", it.name));
-  if(it.paid && HY_APP_BUILD && !hyOwns(it.paid)) main.appendChild(el("span", "pw-mark", "✦ プレミアム"));
-  if(it.tonight) main.appendChild(el("span", "tonight-mark", "☾ 今夜"));
   b.appendChild(main);
+  // Build 12: バッジ2軸（左上=時間／右上=課金）。無料は無印
+  const timeBadges = [];
+  if(it.tonight) timeBadges.push("☾ 今夜");
+  if(it.paid) timeBadges.push("保存版");
+  if(timeBadges.length){
+    const st = el("span", "badge-stack tl");
+    timeBadges.forEach(t => st.appendChild(el("span", "badge badge-time", t)));
+    b.appendChild(st);
+  }
+  const pb = payBadgeEl(it);
+  if(pb){
+    const st = el("span", "badge-stack tr");
+    st.appendChild(pb);
+    b.appendChild(st);
+  }
+  if(timeBadges.length || pb) b.classList.add("has-badges");
   const sub = el("span", "cat-sub");
   sub.appendChild(el("span", "cat-desc", it.desc));
   if(it.min) sub.appendChild(el("span", "cat-min", `約${it.min}分`));
@@ -5424,7 +5828,7 @@ function renderMpRecord(){
   const note = currentMonthNote();
   if(note){
     const sub = el("p", "", "今月の月子ノート");
-    sub.style.cssText = "color:var(--gold);margin:16px 0 6px;";
+    sub.style.cssText = "color:#f7f3ff;margin:16px 0 6px;";
     box.appendChild(sub);
     box.appendChild(el("p", "", `今月は${note.days}日、振り返りを残しました。いちばん多かったのは「${note.weatherLabel}」の気分。`)).style.lineHeight = "1.85";
     box.appendChild(tsukikoBlock(note.line));
@@ -5444,7 +5848,7 @@ function renderMpRecord(){
   const hist = hyStore.get("readingHistory") || [];
   if(hist.length){
     const sub = el("p", "", "これまでの鑑定");
-    sub.style.cssText = "color:var(--gold);margin:16px 0 6px;";
+    sub.style.cssText = "color:#f7f3ff;margin:16px 0 6px;";
     box.appendChild(sub);
     const recs = hyStore.get("readingRecords") || {};
     hist.slice(-5).reverse().forEach(h => {
@@ -5461,7 +5865,7 @@ function renderMpRecord(){
   // v1.9: 振り返りの手帖（プレミアム）
   if(HY_APP_BUILD && !hyAgeBlocked()){
     const subT = el("p", "", "振り返りの手帖");
-    subT.style.cssText = "color:var(--gold);margin:16px 0 6px;";
+    subT.style.cssText = "color:#f7f3ff;margin:16px 0 6px;";
     box.appendChild(subT);
     const histAll = hyStore.get("readingHistory") || [];
     const distinctDays = new Set(histAll.map(h => h.date)).size;
@@ -5472,7 +5876,7 @@ function renderMpRecord(){
       const row = el("button", "mp-history-row");
       row.type = "button";
       const nm = el("span", "cat-name", name);
-      if(locked){ const mk = el("span", "pw-mark", "✦ プレミアム"); nm.appendChild(mk); }
+      if(locked){ const mk = el("span", "badge badge-premium", "✦ プレミアム"); nm.appendChild(mk); }
       row.appendChild(nm);
       row.appendChild(el("span", "cat-desc", desc));
       row.addEventListener("click", fn);
@@ -5503,7 +5907,7 @@ function renderMpRecord(){
   box.appendChild(el("p", "disclaimer", `星の図鑑 ─ 53のうち${seen.length}の星に出会いました。`)).style.marginTop = "12px";
   // 相談窓口（静かに常設）
   const help = el("div", "mp-help");
-  help.appendChild(el("p", "", "気持ちが重いときは")).style.cssText = "color:var(--gold);margin:18px 0 6px;";
+  help.appendChild(el("p", "", "気持ちが重いときは")).style.cssText = "color:#f7f3ff;margin:18px 0 6px;";
   help.appendChild(el("p", "disclaimer", "つらさが続くときは、専門の相談先にも頼れます。")).style.margin = "0 0 8px";
   const mkTel = (label, num) => {
     const a = el("a", "safety-tel", `${label}　${num}`);
@@ -5844,25 +6248,28 @@ document.addEventListener("DOMContentLoaded", () => {
     const del = el("button", "", "保存を削除");
     del.type = "button";
     del.style.cssText = "margin-left:10px;background:transparent;border:1px solid rgba(212,181,255,0.4);color:var(--muted);border-radius:999px;padding:4px 14px;font-size:0.75rem;cursor:pointer;font-family:inherit;";
-    del.addEventListener("click", () => { hyStore.del("birthday"); $("birthday").value = ""; note.remove(); });
+    del.addEventListener("click", () => { hyStore.del("birthday"); $("birthday").value = ""; syncSelectsFromDate("birthday"); note.remove(); });
     note.appendChild(del);
-    $("birthday").parentNode.insertBefore(note, $("birthday").nextSibling);
+    $("birthday-wrap").parentNode.insertBefore(note, $("birthday-wrap").nextSibling);
   }
 
   // 確認画面
-  $("confirm-back").addEventListener("click", () => { showScreen("screen-hearing"); showStep(4); });
+  $("confirm-back").addEventListener("click", () => { showScreen("screen-hearing"); if(hearingMode !== "quick") showStep(4); });
   $("confirm-go").addEventListener("click", () => {
     const inp = collectInputs();
+    const firstProfile = !getProfile().birthday;
     // 同日・同テーマの再鑑定は、保存済みの最初の結果をそのまま返す（再計算しない）
     const recs = hyStore.get("readingRecords") || {};
     const rec = recs[`${localDateKey()}|${inp.concern || ""}`];
     if(rec && rec.inp){
       saveProfile({name: inp.userName, blood: inp.blood, personality: inp.personality, birthday: inp.birthday});
       savePartner({relation: inp.relation, name: inp.partnerName, birthday: inp.partnerBd});
+      if(firstProfile) toast("プロフィールを保存しました");
       ritual(() => openResult(rec.inp));
       return;
     }
     persistInputs(inp);
+    if(firstProfile) toast("プロフィールを保存しました");
     ritual(() => openResult(inp));
   });
 
@@ -5977,6 +6384,7 @@ wireExportImport();
   });
 
   // 起動分岐
+  wireBuild12();
   syncPersCurrent();
   if(hyStore.get("onboarded")){ enterMain("home"); }
   else { mainMode = false; updateTabbar(); showScreen("screen-splash"); }
