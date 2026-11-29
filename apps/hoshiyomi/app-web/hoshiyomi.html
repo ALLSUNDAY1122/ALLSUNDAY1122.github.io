@@ -108,10 +108,7 @@ button.primary:hover { transform: translateY(-2px); }
 .daily-card strong { display: block; color: var(--gold); margin-bottom: 6px; font-size: 0.9rem; }
 .note { font-size: 0.75rem; color: var(--muted); margin-top: 28px; text-align: center; line-height: 1.6; }
 .hidden { display: none; }
-.chapter { opacity: 0; animation: fadeIn 0.6s ease forwards; }
-.chapter:nth-child(1) { animation-delay: 0.1s; }
-.chapter:nth-child(2) { animation-delay: 0.25s; }
-.chapter:nth-child(3) { animation-delay: 0.4s; }
+.chapter { opacity: 1; animation: none; }
 
 /* 5-second cinematic overlay */
 #ritual-overlay {
@@ -495,6 +492,21 @@ input[type="date"] { max-width: 100%; min-width: 0; }
 .moon-cell .moon-ico { display: block; font-size: 1.25rem; line-height: 1.3; }
 .moon-cell .moon-lab { display: block; font-size: 0.62rem; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 
+
+/* ===== v1.6: 月子の声・一行画面・切替の即時化 ===== */
+.screen, .section, .stage-card, .stage-inner, .wizard-step { transition: none !important; animation: none !important; }
+.card-head-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tsukiko-face { width: 36px; height: auto; flex: none; }
+.tsukiko-line { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; line-height: 1.85; }
+.tsukiko-line .tsukiko-face { width: 30px; margin-top: 2px; }
+.quote-stage { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.quote-face .tsukiko-face { width: 64px; }
+.quote-line { font-size: 1.3rem; line-height: 2.1; color: var(--gold); margin: 22px 6px 0; }
+.share-preview .sp-tsukiko { color: #e8e0ff; font-size: 0.78rem; margin-top: 10px; line-height: 1.6; }
+.share-preview .sp-tsukiko .tsukiko-face { width: 18px; vertical-align: -4px; margin-right: 5px; }
+.share-preview .sp-quote { margin-top: 12px; }
+.share-preview .sp-quote-label { display: block; color: #a99ad8; font-size: 0.66rem; letter-spacing: 0.18em; }
+.share-preview .sp-quote-text { display: block; color: #f0d9a8; font-size: 0.85rem; line-height: 1.7; margin-top: 3px; }
 </style>
 </head>
 <body>
@@ -1188,15 +1200,15 @@ const NUM_CTX = {
   "自分": (num, nt) => `数秘${num}の「${nt}」は、自分と向き合う姿勢に表れます`
 };
 const PERS_CTX = {
-  "恋愛": pt => `恋愛の場面でも、${pt.name}らしい「${pt.trait}」が、そのまま魅力になります`,
-  "仕事": pt => `仕事の場面では、${pt.name}らしい「${pt.trait}」が強みになります`,
-  "家族": pt => `家族の前でも、${pt.name}らしい「${pt.trait}」が表れます`,
-  "友人": pt => `友人との間では、${pt.name}らしい「${pt.trait}」が持ち味です`,
-  "お金": pt => `お金の場面でも、${pt.name}らしい「${pt.trait}」が判断の癖になります`,
-  "健康": pt => `心と体の場面では、${pt.name}らしい「${pt.trait}」が整え方の鍵です`,
-  "自分と向き合う": pt => `自分と向き合うとき、${pt.name}らしい「${pt.trait}」が道しるべです`,
-  "人間関係": pt => `身近な人との間では、${pt.name}らしい「${pt.trait}」が持ち味です`,
-  "自分": pt => `自分と向き合うとき、${pt.name}らしい「${pt.trait}」が道しるべです`
+  "恋愛": pt => `恋愛の場面でも、${pt.name}らしい距離の取り方が、そのまま魅力になります`,
+  "仕事": pt => `仕事の場面では、${pt.name}らしい段取りの組み方が持ち味になります`,
+  "家族": pt => `家族の前では、${pt.name}らしい関わり方が、そのまま表れます`,
+  "友人": pt => `友人との間では、${pt.name}らしい付き合い方が持ち味です`,
+  "お金": pt => `お金の場面では、${pt.name}らしい判断の癖が表れます`,
+  "健康": pt => `心と体の場面では、${pt.name}らしい整え方が鍵になります`,
+  "自分と向き合う": pt => `自分と向き合うとき、${pt.name}らしい見つめ方が道しるべです`,
+  "人間関係": pt => `身近な人との間では、${pt.name}らしい距離感が持ち味です`,
+  "自分": pt => `自分と向き合うとき、${pt.name}らしい見つめ方が道しるべです`
 };
 const THEME_STEPS = {
   "恋愛": "今夜は追いメッセージを送らず、返信を待つ時間を自分の休息にあてる",
@@ -1342,23 +1354,23 @@ function weekKey(date=new Date()){
   return localDateKey(d);
 }
 const dailyBank=[
-  "小さな違和感を見過ごさず、何に反応したのかを確かめる日。",
-  "返事を急がず、状況を一度整理すると次の一手が見えてきます。",
+  "小さな違和感に、ふと足が止まる日。何に反応したのかが、静かに見えてきます。",
+  "返事を急がなくていい日。状況を一度整理すると、次の一手が見えてきます。",
   "身近な人への短い言葉が、関係を少しやわらかくする日。",
   "後回しにしていたことを一つだけ片づけると、気持ちに余白が生まれます。",
-  "新しい情報を一つ取り入れてみて。思い込みを更新するきっかけになります。",
-  "頑張りすぎていないか確認を。休むことも今日の大切な選択です。",
-  "自分の希望を小さく言葉にすると、周囲との認識がそろいやすくなります。",
-  "目の前のことを丁寧に。急いで結論を出さない方がよい日です。",
+  "新しい情報が、ふと目に入る日。思い込みが静かに更新されることがあります。",
+  "頑張りすぎていないか、体が教えてくれる日。休むことも、今日の大切な選択です。",
+  "自分の希望を小さく言葉にすると、周囲との認識がそろうことがあります。",
+  "目の前のことが、丁寧に進む日。結論は、急がなくていい日です。",
   "いつもと違う方法を試すと、意外な解決策が見つかるかもしれません。"
 ];
 const weeklyBank=[
-  "今週は整えることがテーマ。予定や気持ちを棚卸しし、優先順位を三つ以内に絞ってみましょう。",
-  "今週は対話が鍵。結論を急がず、相手の意図と自分の希望を一つずつ確認しましょう。",
-  "今週は小さな挑戦に向く流れ。大きく変えるより、試して振り返るサイクルを作りましょう。",
-  "今週は土台づくり。生活や仕事の習慣を一つ整えると、後半の負担を軽くできます。",
-  "今週は距離感を見直す時。引き受けることと断ることの基準を明確にしましょう。",
-  "今週は学びを行動に移す時。気づきを一つ選び、実際の予定に組み込んでみましょう。"
+  "今週は整えることがテーマ。予定や気持ちを棚卸しすると、優先順位が見えやすくなります。",
+  "今週は対話が鍵。結論を急がなくていい週です。相手の意図と自分の希望が、一つずつ見えてきます。",
+  "今週は小さな挑戦に向く流れ。大きく変えるより、試して振り返る小さな循環が生まれやすい週です。",
+  "今週は土台づくり。生活や仕事の習慣を一つ整えた分、後半の負担が軽くなることがあります。",
+  "今週は距離感を見直す時。引き受けることと断ることの境目が、目に入りやすい週です。",
+  "今週は学びを行動に移す時。学んだことが、実際の予定の中で生きてくる週です。"
 ];
 
 // ===== Claude提案の統合 (2026-11-29): 星の名前 / シェアカード / 月相 / 端末内保存 =====
@@ -1379,7 +1391,7 @@ const hyStore = {
 };
 let shareCardFile = null;
 function wrapJP(ctx, text, maxW){ const out=[]; let line=""; for (const ch of text){ if (ctx.measureText(line+ch).width > maxW){ out.push(line); line=ch; } else line+=ch; } out.push(line); return out; }
-function drawShareCard(name, oneLine){
+function drawShareCard(name, oneLine, quote){
   const c = document.createElement("canvas"); c.width=1080; c.height=1350;
   const g = c.getContext("2d");
   const bg = g.createLinearGradient(0,0,0,1350); bg.addColorStop(0,"#2a1b5e"); bg.addColorStop(1,"#0b1033");
@@ -1393,13 +1405,18 @@ function drawShareCard(name, oneLine){
   wrapJP(g, name, 880).forEach((l,i)=> g.fillText(l, 540, 540 + i*100));
   g.fillStyle = "#e8e0ff"; g.font = '36px "Hiragino Mincho ProN","Yu Mincho",serif';
   wrapJP(g, oneLine, 800).forEach((l,i)=> g.fillText(l, 540, 850 + i*60));
+  if (quote){
+    g.fillStyle = "#a99ad8"; g.font = "26px sans-serif"; g.fillText("今夜の星のことば", 540, 1040);
+    g.fillStyle = "#f0d9a8"; g.font = '34px "Hiragino Mincho ProN","Yu Mincho",serif';
+    wrapJP(g, "「" + quote + "」", 820).forEach((l,i)=> g.fillText(l, 540, 1095 + i*55));
+  }
   g.fillStyle = "#a99ad8"; g.font = "28px sans-serif"; g.fillText("星が映す、あなたの物語。", 540, 1250);
   return c;
 }
-async function prepareShareCard(name, oneLine){
+async function prepareShareCard(name, oneLine, quote){
   shareCardFile = null;
   try {
-    const blob = await new Promise(r => drawShareCard(name, oneLine).toBlob(r, "image/png"));
+    const blob = await new Promise(r => drawShareCard(name, oneLine, quote).toBlob(r, "image/png"));
     if (blob) shareCardFile = new File([blob], "hoshiyomi-star.png", {type:"image/png"});
   } catch {}
 }
@@ -1440,6 +1457,8 @@ function validDate(value,allowFuture=false){
   if(d.getFullYear()!==y||d.getMonth()+1!==m||d.getDate()!==day) return false;
   return allowFuture || d<=new Date(new Date().toDateString());
 }
+// v1.6: 誕生日は「今日より前」の過去日付のみ有効（自分・相手共通のルール）
+function validPastDate(value){ return validDate(value) && value < localDateKey(); }
 
 
 // ===== v1.4: 画面遷移・状態管理 =====
@@ -1572,12 +1591,12 @@ function wizardNext(){
   }
   if(hearing.step === 3){
     const bd = $("birthday").value;
-    if(!validDate(bd)){ formError("誕生日が未入力か、未来の日付になっています。過去の日付で入力してください。"); return; }
+    if(!validPastDate(bd)){ formError("誕生日が未入力か、未来の日付になっています。過去の日付で入力してください。"); return; }
   }
   if(hearing.step < 4){ showStep(hearing.step + 1); return; }
   const relation = $("relation").value;
   const other = $("other-birthday").value;
-  if(relation !== "なし" && other && !validDate(other)){ formError("相手の誕生日を正しく入力してください。"); return; }
+  if(relation !== "なし" && other && !validPastDate(other)){ formError("相手の誕生日は、過去の日付で入力してください。"); return; }
   buildConfirm();
   showScreen("screen-confirm");
 }
@@ -1849,12 +1868,24 @@ function buildStarRow(){
   return row;
 }
 // 星図カード（結果・マイページ共通）。shareLineがあるときは共有プレビューも兼ねる
-function starCardElement(data, shareLine){
+function starCardElement(data, shareLine, quote){
   const wrap = el("div", "id-card share-preview");
   wrap.appendChild(el("div", "sp-logo", "✧ HOSHIYOMI ✧"));
   wrap.appendChild(el("div", "sp-label", "あなたの星の名前は"));
   wrap.appendChild(el("div", "sp-name", data.starName));
+  if(data.birthday){
+    const tl = el("div", "sp-tsukiko");
+    tl.appendChild(tsukikoFace(18));
+    tl.appendChild(document.createTextNode(TSUKIKO_STAR_LINES[seededIndex(`${data.birthday}|starline`, TSUKIKO_STAR_LINES.length)]));
+    wrap.appendChild(tl);
+  }
   if(shareLine) wrap.appendChild(el("div", "sp-line", shareLine));
+  if(quote){
+    const q = el("div", "sp-quote");
+    q.appendChild(el("span", "sp-quote-label", "今夜の星のことば"));
+    q.appendChild(el("span", "sp-quote-text", `「${quote}」`));
+    wrap.appendChild(q);
+  }
   const meta = [];
   if(data.userName) meta.push(data.userName + "さん");
   if(data.birthday) meta.push(fmtBirthday(data.birthday));
@@ -1872,6 +1903,72 @@ function openMethod(from){
   methodReturn = from || "mypage";
   showScreen("screen-method");
 }
+
+
+// ===== v1.6: 月子の声（重ねたあとの読み手） =====
+// 月子は占術カードの解説には入らない。話す場所では小さな顔アイコンを添える。
+function tsukikoFace(px){
+  const img = el("img", "tsukiko-face");
+  img.src = MASCOT_URI;
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  if(px) img.style.width = px + "px";
+  return img;
+}
+// 星図カードで星の名前の下に置く、月子の一文（誕生日で固定・未来の約束はしない）
+const TSUKIKO_STAR_LINES = [
+  "あなたの星の名前、わたしは気に入っています。",
+  "あなたの星の名前を呼ぶと、観測所の窓が少し明るくなります。",
+  "この名前の星は、今夜も同じ場所で光っています。"
+];
+// 星座カード末尾の差し替え（テーマカードと文が重なる星座だけ）
+const ZODIAC_CARD_TAIL = {"乙女座": "細やかな目が、今夜は静かに休んでいます"};
+// 気持ち×テーマを一文でつなぐ（観察の声。原因や前提は置かない）
+const THEME_SHORT = {"恋愛": "恋愛", "仕事": "仕事", "家族": "家族", "友人": "友人", "お金": "お金", "健康": "体と心", "自分と向き合う": "自分", "人間関係": "身近な人との関係", "自分": "自分"};
+const FEEL_THEME = {
+  "恋愛": {"不安": "あの人のことを思う時間に、「不安」が重なっていますね。", "さみしい": "あの人のことを思う夜に、「さみしい」がそばにありますね。", "もやもや": "あの人とのことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "あの人のことを思う時間に、「疲れた」が重なっていますね。", "迷っている": "あの人とのこれからを思う時間に、「迷っている」が重なっていますね。", "少し前向き": "あの人のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "仕事": {"不安": "仕事のことを考える時間に、「不安」が重なっていますね。", "さみしい": "仕事のことを考える夜に、「さみしい」がそばにありますね。", "もやもや": "仕事のことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "仕事のことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "仕事の進み方を思う時間に、「迷っている」が重なっていますね。", "少し前向き": "仕事のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "家族": {"不安": "家族のことを思う時間に、「不安」が重なっていますね。", "さみしい": "家族のことを思う夜に、「さみしい」がそばにありますね。", "もやもや": "家族のことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "家族のことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "家族とのことを思う時間に、「迷っている」が重なっていますね。", "少し前向き": "家族のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "友人": {"不安": "友人のことを思う時間に、「不安」が重なっていますね。", "さみしい": "友人のことを思う夜に、「さみしい」がそばにありますね。", "もやもや": "友人とのことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "友人のことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "友人とのことを思う時間に、「迷っている」が重なっていますね。", "少し前向き": "友人のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "お金": {"不安": "お金のことを考える時間に、「不安」が重なっていますね。", "もやもや": "お金のことを考える夜に、「もやもや」がそばにありますね。", "疲れた": "お金のことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "お金との付き合い方を思う時間に、「迷っている」が重なっていますね。", "少し前向き": "お金のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "健康": {"不安": "体と心のことを思う時間に、「不安」が重なっていますね。", "さみしい": "体と心のことを思う夜に、「さみしい」がそばにありますね。", "もやもや": "体と心のことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "体と心のことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "体と心の整え方を思う時間に、「迷っている」が重なっていますね。", "少し前向き": "体と心のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "自分と向き合う": {"不安": "自分のことを思う時間に、「不安」が重なっていますね。", "さみしい": "自分のことを思う夜に、「さみしい」がそばにありますね。", "もやもや": "自分のことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "自分のことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "自分のことを見つめる時間に、「迷っている」が重なっていますね。", "少し前向き": "自分のことを思う時間に、「少し前向き」が重なっていますね。"},
+  "人間関係": {"不安": "身近な人とのことを思う時間に、「不安」が重なっていますね。", "さみしい": "身近な人のことを思う夜に、「さみしい」がそばにありますね。", "もやもや": "身近な人とのことを考える時間に、「もやもや」が重なっていますね。", "疲れた": "身近な人とのことを考える夜に、「疲れた」がそばにありますね。", "迷っている": "身近な人とのことを思う時間に、「迷っている」が重なっていますね。", "少し前向き": "身近な人のことを思う時間に、「少し前向き」が重なっていますね。"}
+};
+FEEL_THEME["自分"] = FEEL_THEME["自分と向き合う"];
+function feelThemeLine(concern, feeling){
+  const byTheme = FEEL_THEME[concern];
+  if(byTheme && byTheme[feeling]) return byTheme[feeling];
+  const t = THEME_SHORT[concern] || "今夜のテーマ";
+  return `${t}のことを考える夜に、「${feeling}」がそばにありますね。`;
+}
+// 深刻な気持ちへの配慮: 自由記述に危機語があるときだけ、結果の冒頭に静かな一文を添える
+const CRISIS_WORDS = ["死にたい", "死にたく", "消えたい", "自殺", "いなくなりたい", "生きていたくない", "自分を傷つけ", "終わりにしたい", "リスカ"];
+function hasCrisisWord(inp){
+  const t = (inp.event || "") + "\n" + (inp.hope || "");
+  return CRISIS_WORDS.some(w => t.includes(w));
+}
+// 今夜の星のことば: 重なりの中心キーワード専用ライブラリ（反転型/観測型/余白型・現在形/過去形のみ・未来語なし）
+const QUOTE_BANK = {
+  "挑戦": ["小さな挑戦は、もう始まっています。", "迷いの長さは、挑戦の深さかもしれません。"],
+  "行動": ["動いた分だけ、景色は変わっていました。", "止まっていた時間も、行動の一部でした。"],
+  "安定": ["変わらないものが、今夜の灯りです。", "安定は、止まることではなく、戻れる場所でした。"],
+  "積み重ね": ["積み重ねは、見えない場所で進んでいました。", "今日の小ささは、積み重ねの確かさかもしれません。"],
+  "言葉": ["言葉にした分だけ、心は軽くなっていました。", "言えなかった言葉も、星は聞いていました。"],
+  "人との縁": ["縁は、近さではなく、重なりの数でした。", "誰かの言葉が、今夜の窓を開けていました。"],
+  "癒し": ["癒しは、特別な日のものではありませんでした。", "休んだ時間も、夜の一部として残っています。"],
+  "受け入れる": ["受け入れた分だけ、夜は静かになっていました。", "変えられなかったことも、今夜は置いておけます。"],
+  "変化": ["変化は、もう内側で始まっていました。", "同じに見える毎日にも、変化は混ざっていました。"],
+  "直感": ["直感は、いつも先に着いていました。", "理由の前に届いた感覚が、正直な答えかもしれません。"],
+  "自分の時間": ["自分の時間は、比べるものではありませんでした。", "ひとりの静けさも、星の光のひとつです。"],
+  "整える": ["整えた場所から、心にも余白が生まれていました。", "整えることは、急ぐことの反対側にありました。"]
+};
+const QUOTE_GENERIC = [
+  "今夜の星は、急がなくていいと言っています。",
+  "見えなかった重なりが、今夜は見えています。",
+  "静かな夜ほど、星は近くにありました。",
+  "あなたのペースは、星の巡りと合っていました。"
+];
 
 // ===== 結果カード生成（視覚優先・占い別カード） =====
 function buildResultCards(inp){
@@ -1897,26 +1994,51 @@ function buildResultCards(inp){
     kws.forEach(k => { kwCount[k] = (kwCount[k] || 0) + 1; (kwMethods[k] = kwMethods[k] || []).push(method); });
   });
   const sharedSet = new Set(Object.keys(kwCount).filter(k => kwCount[k] >= 2));
+  // v1.6: 今夜の星のことば（重なりの中心キーワードで選ぶ。日付+誕生日で固定され、再表示でも変わらない）
+  const sortedKwAll = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]);
+  const topKwAny = sortedKwAll[0];
+  const tonightQuote = (topKwAny && kwCount[topKwAny] >= 2 && QUOTE_BANK[topKwAny])
+    ? QUOTE_BANK[topKwAny][seededIndex(`${inp.birthday}|${localDateKey()}|quote|${topKwAny}`, QUOTE_BANK[topKwAny].length)]
+    : QUOTE_GENERIC[seededIndex(`${inp.birthday}|${localDateKey()}|quote|generic`, QUOTE_GENERIC.length)];
 
   const cards = [];
   const name = inp.userName ? inp.userName + "さん" : "";
 
-  // 1. 月子から（導入）
+  // 1. 月子から（導入）— v1.6「月子の声」: 拾って置く／時間を認める（出来事があるときだけ）
   {
     const card = el("div", "stage-inner"); card.dataset.card = "reflection";
-    card.appendChild(el("h3", "", "✦ 月子から ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    const headRow = el("div", "card-head-row");
+    headRow.appendChild(tsukikoFace(40));
+    const h3 = el("h3", "", "✦ 月子から ✦");
+    h3.style.cssText = "color:var(--gold);font-weight:normal;margin:0;";
+    headRow.appendChild(h3);
+    card.appendChild(headRow);
     const paras = [];
-    paras.push(name ? `${name}、今夜は来てくれてありがとう。ここまで、ひとりでよく頑張ってきましたね。` : "今夜は来てくれてありがとう。ここまで、ひとりでよく頑張ってきましたね。");
-    // 出来事・期間・気持ちは、項目の報告ではなく一つの情景として織り込む
-    let scene = "";
-    if(inp.event) scene += `「${inp.event}」ということがあって、`;
-    if(inp.event && inp.since) scene += `それが${SINCE_PHRASE[inp.since] || inp.since}続いていて、`;
-    if(inp.feeling) scene += `いまは「${inp.feeling}」という気持ちのなかにいるのですね。`;
-    else if(scene) scene += `心が少し、ざわついているのかもしれませんね。`;
-    if(scene) paras.push(scene);
-    if(inp.hope) paras.push(`「${inp.hope}」という願い、ちゃんと届いています。その願いへの小さな一歩も、このあと星と一緒に探しますね。`);
-    paras.push("うまく言葉にならなくても大丈夫。このままの気持ちで、星を読んでいきますね。");
+    const hour = new Date().getHours();
+    const daypart = (hour >= 5 && hour < 11) ? "今朝は" : (hour >= 11 && hour < 17) ? "今日は" : "今夜は";
+    paras.push(name ? `${name}、${daypart}来てくれてありがとう。` : `${daypart}来てくれてありがとう。`);
+    // パターンA: 入力した言葉を「」で拾い、そのままの大きさで置く（解決も評価もしない）
+    let quoted = "";
+    if(inp.feeling && inp.feeling !== "その他") quoted = inp.feeling;
+    else if(inp.event) quoted = inp.event;
+    else if(inp.hope) quoted = inp.hope;
+    if(quoted) paras.push(`「${quoted}」と書いてくれましたね——その言葉は、ここでは、そのままの大きさで置いておけます。`);
+    // 気持ちとテーマを一文でつなぐ
+    if(inp.feeling && inp.feeling !== "その他") paras.push(feelThemeLine(inp.concern, inp.feeling));
+    // パターンB: 出来事が入力されたときだけ、過ぎた時間を認める（空なら一切出さない）
+    if(inp.event){
+      const phrase = inp.since ? (SINCE_PHRASE[inp.since] || inp.since) : "";
+      if(quoted === inp.event) paras.push(phrase ? `そのことがあってから、${phrase}——その時間を、あなたは過ごしてきました。` : `その日からの時間を、あなたは過ごしてきました。`);
+      else paras.push(phrase ? `「${inp.event}」のことがあってから、${phrase}——その時間を、あなたは過ごしてきました。` : `「${inp.event}」のことがありました——その日からの時間を、あなたは過ごしてきました。`);
+    }
+    paras.push("今夜は、そのままの気持ちで星を読んでいきますね。");
     paras.forEach(t => { const p = el("p", "", t); p.style.lineHeight = "1.9"; card.appendChild(p); });
+    // 深刻な気持ちが書かれていたときだけ、専門の窓口への静かな一文を添える
+    if(hasCrisisWord(inp)){
+      const p = el("p", "disclaimer", "重い気持ちが続くときは、専門の窓口にも頼ってくださいね。");
+      p.style.marginTop = "14px";
+      card.appendChild(p);
+    }
     cards.push(card);
   }
   // 2. 月子の要約（重なりの先出し）
@@ -1947,7 +2069,7 @@ function buildResultCards(inp){
     card.style.textAlign = "center";
     card.appendChild(el("p", "logo", "YOUR STAR"));
     card.appendChild(el("p", "", `${z.name}の象徴と、数秘${num}のテーマが重なって生まれた、あなただけの星の名前です。`));
-    card.appendChild(starCardElement({userName: inp.userName, starName: myStar, birthday: inp.birthday, z, e, num, blood: inp.blood, personality: inp.personality}, shareLine));
+    card.appendChild(starCardElement({userName: inp.userName, starName: myStar, birthday: inp.birthday, z, e, num, blood: inp.blood, personality: inp.personality}, shareLine, tonightQuote));
     card.appendChild(el("p", "share-preview-note", "保存・シェアされるカードのイメージです。この星図は、マイページでもいつでも見られます"));
     const shareBtn = el("button", "primary", "☾ 星のカードを保存・シェア");
     shareBtn.type = "button"; shareBtn.style.maxWidth = "320px"; shareBtn.style.margin = "14px auto 0";
@@ -1964,7 +2086,7 @@ function buildResultCards(inp){
       `${z.name}のあなたは、「${z.key}」人です`,
       `${z.element}の元素／支配星は${z.ruler}`,
       ctxLine(SIGN_CTX, inp.concern, z),
-      z.soft
+      (ZODIAC_CARD_TAIL[z.name] || z.soft)
     ]);
     cards.push(card);
   }
@@ -2077,7 +2199,12 @@ function buildResultCards(inp){
     if(topShared){
       const nodes = (kwMethods[topShared] || []).map(mn => ({label: mn, glyph: METHOD_DOTS[mn] || "✦"}));
       card.appendChild(buildOverlapDiagram(topShared, nodes));
-      card.appendChild(el("p", "synth-note", `中心の「${topShared}」は、${(kwMethods[topShared] || []).join("・")}が重なって指した言葉です。`));
+      if(kwCount[topShared] >= 2){
+        const tl = el("div", "tsukiko-line");
+        tl.appendChild(tsukikoFace(30));
+        tl.appendChild(el("span", "", `別々の占いが、同じ「${topShared}」に集まっていました。その重なりを、今夜はここに置いておきますね。`));
+        card.appendChild(tl);
+      }
     }
     const renderKw = (k) => {
       const row = el("div", "synth-kw");
@@ -2097,12 +2224,12 @@ function buildResultCards(inp){
       g.appendChild(wrap);
       card.appendChild(g);
     }
-    const top = shared.length ? shared : sorted.slice(0, 2);
-    const msg = top.length >= 2
-      ? `今のあなたに重なって届いているのは「${top[0]}」と「${top[1]}」。違う占いが、同じ方向を指していました。まずは「${top[0]}」を大切にする小さな一歩から。`
-      : top.length === 1
-        ? `今のあなたに届いているテーマは「${top[0]}」。この言葉を、今夜の小さな合言葉にしてみてください。`
-        : "星たちは静かに、あなたのそばにいます。今夜は結論を急がず、休むことを選んでください。";
+    let msg;
+    if(shared.length >= 2) msg = `今のあなたに重なって届いているのは「${shared[0]}」と「${shared[1]}」。違う占いが、同じ方向を指していました。`;
+    else if(shared.length === 1) msg = `今のあなたに届いているテーマは「${shared[0]}」。違う占いが、同じ言葉に重なっていました。`;
+    else if(sorted.length >= 2) msg = `今のあなたに届いているのは「${sorted[0]}」と「${sorted[1]}」。それぞれ違う占いから届いた、今夜の言葉です。`;
+    else if(sorted.length === 1) msg = `今のあなたに届いているテーマは「${sorted[0]}」。この言葉が、今夜の星読みの中心にありました。`;
+    else msg = "星たちは静かに、あなたのそばにいます。今夜は、結論を急がない夜です。";
     card.appendChild(el("p", "", msg)).style.lineHeight = "1.85";
     const mBtn = el("button", "ghost method-link", "かさね星読みの読み方を見る");
     mBtn.type = "button";
@@ -2110,15 +2237,38 @@ function buildResultCards(inp){
     card.appendChild(mBtn);
     cards.push(card);
   }
-  // 11. 締め
+  // 11. 今夜の星のことば（一行だけの画面）— かさね星読みのあと、締めの前
+  {
+    const card = el("div", "stage-inner quote-stage"); card.dataset.card = "quote";
+    const faceWrap = el("div", "quote-face");
+    faceWrap.appendChild(tsukikoFace(64));
+    card.appendChild(faceWrap);
+    card.appendChild(el("p", "quote-line", tonightQuote));
+    cards.push(card);
+  }
+  // 12. 締め — v1.6: 指示形でなく、観察の声で静かに閉じる
   {
     const card = el("div", "stage-inner"); card.dataset.card = "closing";
-    card.appendChild(el("h3", "", "✦ 今夜の締めに ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    const headRow = el("div", "card-head-row");
+    headRow.appendChild(tsukikoFace(40));
+    const h3 = el("h3", "", "✦ 今夜の締めに ✦");
+    h3.style.cssText = "color:var(--gold);font-weight:normal;margin:0;";
+    headRow.appendChild(h3);
+    card.appendChild(headRow);
     const lines = [];
     lines.push("星の言葉は、未来を決めるものではありません。気持ちを整理するための、小さなきっかけです。");
-    if(inp.personality && PERSONALITY_TYPES[inp.personality]) lines.push(`迷ったときは、${inp.personality}タイプの進み方を思い出して。${PERSONALITY_TYPES[inp.personality].hint}。`);
+    // パターンC: 重なりの事実を述べて、同伴で終える
+    if(sharedSet.size){
+      const topC = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]).find(k => kwCount[k] >= 2);
+      const nC = (kwMethods[topC] || []).length;
+      lines.push(`別々の道をたどった${nC}つの星が、同じ「${topC}」という言葉に着きました。この言葉を、今夜はあなたの隣に置いておきますね。`);
+    } else {
+      lines.push("今夜の星々は、それぞれ違う言葉を持って集まっていました。その全部が、あなたの今の景色です。");
+    }
+    if(inp.personality && PERSONALITY_TYPES[inp.personality]) lines.push(`${inp.personality}タイプの進み方は、今夜もあなたの味方です。${PERSONALITY_TYPES[inp.personality].hint}。`);
     if(inp.hope) lines.push(`願い「${inp.hope}」へ向かう一歩は、今夜見つけた小さなことから。星は急がせません。`);
     lines.push(name ? `${name}、辛くなったら、またここに来てくださいね。月子が待っています。` : "辛くなったら、またここに来てくださいね。月子が待っています。");
+    lines.push("今夜はここまで。ゆっくり休んでくださいね。");
     shortLines(card, lines);
     const note = el("p", "disclaimer", "占星術・数秘術・干支・血液型占いの象徴を用いた娯楽コンテンツです。科学的な性格判定、相手の気持ちの断定、未来予知ではありません。");
     note.style.marginTop = "16px";
@@ -2126,7 +2276,7 @@ function buildResultCards(inp){
     cards.push(card);
   }
   // シェアカード準備（星の名前カード用）
-  prepareShareCard(myStar, shareLine);
+  prepareShareCard(myStar, shareLine, tonightQuote);
   return cards;
 }
 
@@ -2171,14 +2321,14 @@ function dailyInfo(){
   return {today, wk, msg, weekMsg, pct, moon, full, prof};
 }
 const HITOKOTO = [
-  "願いを3つ、小さく書き出してみましょう",
-  "今日できたことを、ひとつだけ褒めてあげましょう",
-  "温かい飲み物で、ひと息つく時間を",
-  "返事は明日に回して、今日は休みましょう",
-  "小さな片づけひとつで、気持ちに余白を",
-  "好きな音楽を1曲、最後まで聴いてみましょう",
-  "空を見上げる30秒を、自分にあげましょう",
-  "ありがとうを、ひとつ言葉にしてみましょう"
+  "願いを3つ、小さく書き出したくなる日",
+  "今日できたことを、ひとつ思い出す夜に",
+  "温かい飲み物が、ひと息をくれる日",
+  "返事は明日に回して、今日は休んでいい日",
+  "小さな片づけひとつが、気持ちに余白をくれる日",
+  "好きな音楽を1曲、最後まで聴ける余白のある日",
+  "空を見上げる30秒が、ふと生まれる日",
+  "ありがとうが、ひとつ言葉になりやすい日"
 ];
 function hitokotoFor(dateKey){
   const prof = profileZodiac();
@@ -2231,9 +2381,9 @@ function renderHome(){
 }
 
 const PHASE_BANK = {
-  "朝": ["朝は深呼吸ひとつ。昨日の続きを、急がずにはじめましょう", "朝の光のなかで、今日の小さな目標をひとつだけ決めましょう", "朝は身支度を丁寧に。それが一日の土台になります"],
-  "昼": ["昼は人との会話に追い風。短い言葉を大切にしてみて", "昼はひと息つく余白を。温かい飲み物をどうぞ", "昼は抱え込まず、頼れることは頼ってみましょう"],
-  "夜": ["夜は振り返りの時間。今日の自分を、そっとねぎらって", "夜は画面を閉じて、星を見る余白を持ちましょう", "夜は明日の自分へ、優しく引き継ぐ時間です"]
+  "朝": ["朝は深呼吸ひとつ。昨日の続きが、急がなくても始まっていく時間です", "朝の光のなかで、今日の小さな目標がひとつ浮かぶ頃です", "朝は身支度に時間がかけられる日。それが一日の土台になっています"],
+  "昼": ["昼は人との会話に追い風。短い言葉が、まっすぐ届きやすい時間です", "昼はひと息つく余白を。温かい飲み物をどうぞ", "昼は抱え込まなくていい時間。頼れることが、自然と目に入ります"],
+  "夜": ["夜は振り返りの時間。今日の自分をねぎらう言葉が、自然と浮かぶ頃です", "夜は画面を閉じた先に、星を見る余白が生まれる時間です", "夜は明日の自分へ、優しく引き継ぐ時間です"]
 };
 // ===== 今日の星タブ =====
 function renderToday(){
@@ -2747,7 +2897,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // マイページ
   $("mp-save-profile").addEventListener("click", () => {
     const bd = $("mp-birthday").value;
-    if(bd && !validDate(bd)){ $("mp-profile-note").textContent = "誕生日が正しくありません。過去の日付で入力してください。"; return; }
+    if(bd && !validPastDate(bd)){ $("mp-profile-note").textContent = "誕生日が正しくありません。過去の日付で入力してください。"; return; }
     saveProfile({name: $("mp-name").value.trim().slice(0, 15), blood: $("mp-blood").value, personality: $("mp-personality").value, birthday: bd});
     $("mp-profile-note").textContent = "保存しました。";
     toast("プロフィールを保存しました");
@@ -2755,7 +2905,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("mp-save-partner").addEventListener("click", () => {
     const relv = $("mp-relation").value;
     const pbd = $("mp-partner-birthday").value;
-    if(relv !== "なし" && pbd && !validDate(pbd)){ $("mp-partner-note").textContent = "相手の誕生日が正しくありません。"; return; }
+    if(pbd && !validPastDate(pbd)){ $("mp-partner-note").textContent = "相手の誕生日が正しくありません。過去の日付で入力してください。"; return; }
     savePartner({relation: relv, name: $("mp-partner-name").value.trim().slice(0, 15), birthday: pbd});
     $("mp-partner-note").textContent = "保存しました。";
     renderMypage();
