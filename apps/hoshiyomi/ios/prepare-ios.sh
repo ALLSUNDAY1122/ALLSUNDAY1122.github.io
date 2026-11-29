@@ -14,9 +14,17 @@ from pathlib import Path
 html = Path("Resources/hoshiyomi.html").read_text(encoding="utf-8")
 assert len(html) > 500_000, f"FAIL: html too small ({len(html)})"
 assert "星詠み" in html, "FAIL: title missing"
-assert "alert(" not in html, "FAIL: alert() must not be used (in-app preview shows nothing)"
+assert "alert(" not in html, "FAIL: alert() must not be used"
 assert "messageHandlers.shareCard" in html, "FAIL: native share bridge missing"
-assert "鑑定内容を見る" not in html.replace("本人・多層鑑定の内容を見る", "").replace("関係・相性鑑定の内容を見る", ""), "FAIL: priced CTA wording remains"
-assert "480円の鑑定" not in html and "980円の鑑定" not in html, "FAIL: price wording remains in app build"
-print(f"PASS: hoshiyomi.html {len(html)} bytes, free build, share bridge present, no alert()")
+assert "messageHandlers.store" in html, "FAIL: store bridge missing"
+assert "__hyStoreReceive" in html, "FAIL: store state receiver missing"
+for pid in ["jp.allsunday1122.hoshiyomi.premium.monthly",
+            "jp.allsunday1122.hoshiyomi.reading.self",
+            "jp.allsunday1122.hoshiyomi.reading.pair"]:
+    assert pid in html, f"FAIL: product id missing: {pid}"
+assert html.count("大丈夫") == 1, "FAIL: 大丈夫 must appear exactly once"
+assert "backdrop-filter" not in html, "FAIL: backdrop-filter must not be used"
+if "【要確定" in html:
+    print("WARN: 特商法の事業者情報に【要確定】が残っています（本審査提出前に確定が必要）")
+print(f"PASS: hoshiyomi.html {len(html)} bytes, premium build, share+store bridges present")
 PY
