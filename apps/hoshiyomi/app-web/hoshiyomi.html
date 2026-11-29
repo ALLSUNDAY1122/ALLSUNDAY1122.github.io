@@ -471,6 +471,30 @@ input[type="date"] { max-width: 100%; min-width: 0; }
 .phase-label { flex: none; width: 2.2em; color: var(--gold); }
 .phase-row p { margin: 0; font-size: 0.93rem; line-height: 1.75; }
 
+/* ===== v1.5 differentiation ===== */
+.kasane-svg { display: block; margin: 10px auto 2px; max-width: 320px; width: 100%; height: auto; }
+.id-card { box-shadow: 0 0 0 1px rgba(240,217,168,0.25), 0 12px 32px rgba(0,0,0,0.35); }
+.id-meta { color: #cdbdff; font-size: 0.78rem; margin-top: 12px; letter-spacing: 0.06em; }
+.id-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.id-chip {
+  border: 1px solid rgba(240,217,168,0.45); color: #f0d9a8; border-radius: 999px;
+  padding: 3px 11px; font-size: 0.74rem; background: rgba(240,217,168,0.07);
+}
+.star-row { margin-top: 12px; min-height: 1.4em; font-size: 0.85rem; color: var(--gold); letter-spacing: 0.18em; }
+.star-row .star-count { letter-spacing: 0.04em; font-size: 0.74rem; color: #cdbdff; margin-left: 8px; }
+.star-row .star-note { letter-spacing: 0.02em; font-size: 0.72rem; color: #a99ad8; }
+.method-link { margin-top: 16px; }
+.promise-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.promise-list li { padding: 7px 0 7px 22px; position: relative; font-size: 0.95rem; line-height: 1.7; }
+.promise-list li::before { content: "☾"; position: absolute; left: 0; color: var(--gold); font-size: 0.85rem; top: 9px; }
+.moon-strip { display: flex; gap: 6px; margin-top: 14px; }
+.moon-cell {
+  flex: 1; text-align: center; border: 1px solid rgba(212,181,255,0.2); border-radius: 12px;
+  padding: 8px 2px 6px; background: rgba(255,255,255,0.02); min-width: 0;
+}
+.moon-cell .moon-ico { display: block; font-size: 1.25rem; line-height: 1.3; }
+.moon-cell .moon-lab { display: block; font-size: 0.62rem; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+
 </style>
 </head>
 <body>
@@ -513,10 +537,11 @@ input[type="date"] { max-width: 100%; min-width: 0; }
     <div class="section">
       <img data-mascot alt="星詠みの子" class="character">
       <h2 style="font-weight:normal; margin-top:0; text-align:center;">はじめまして、月子です</h2>
-      <p>わたしは、夜空のいちばん静かな場所から、あなたの物語を見守っている小さな案内役です。</p>
+      <p>わたしは月子。夜空の小さな観測所で、星の声を集めている案内役です。</p>
+      <p>星の声は、ひとつでは小さくても、重なると強くなります。わたしは、その重なりを読むのが仕事です。</p>
       <p>星詠みは、誕生日から読む静かな占いの場所です。星を読む前に、あなたのことを少し聞かせてください。最近あったこと、いまの気持ち、どうなったらいいと思うか。それを聞いてから、星を読みます。</p>
       <p>答えを急がなくて大丈夫。ひとりで抱える必要もありません。</p>
-      <p>あなたの星座、干支、数秘、血液型、そしてパーソナリティ。いくつもの星の見方を重ねると、不思議と「重なっているテーマ」が浮かんできます。その重なりこそが、あなただけの物語です。</p>
+      <p>あなたの星座、干支、数秘、血液型、そしてパーソナリティ。いくつもの星の見方を重ねて読む方法を、わたしは「かさね星読み」と呼んでいます。重なったところに浮かぶテーマこそが、あなただけの物語です。</p>
       <button type="button" class="primary" id="intro-next">次へ</button>
     </div>
   </section>
@@ -779,7 +804,7 @@ input[type="date"] { max-width: 100%; min-width: 0; }
   <section class="screen hidden" id="screen-reading">
     <div class="section">
       <h2 style="font-weight:normal; margin-top:0;">鑑定</h2>
-      <p style="font-size:0.92rem; line-height:1.8;">新しい相談をはじめるか、前回の結果を読み返せます。</p>
+      <p style="font-size:0.92rem; line-height:1.8;">星詠みの鑑定は「かさね星読み」。いくつもの占いを重ね、重なったテーマを読みます。新しい相談をはじめるか、前回の結果を読み返せます。</p>
       <button type="button" class="primary" id="reading-new">新しい鑑定をはじめる</button>
       <button type="button" class="ghost" id="reading-last">前回の結果を見る</button>
       <p class="disclaimer" id="reading-last-note" style="margin-top:10px;"></p>
@@ -917,6 +942,8 @@ input[type="date"] { max-width: 100%; min-width: 0; }
       </div>
       <div class="cal-grid" id="cal-grid"></div>
       <div class="summary-box" id="cal-moon-box"></div>
+      <div class="moon-strip" id="cal-moon-strip"></div>
+      <div class="summary-box" id="cal-lastmonth" style="display:none;"></div>
       <div id="cal-day-detail"></div>
     </div>
     <div class="section">
@@ -931,7 +958,11 @@ input[type="date"] { max-width: 100%; min-width: 0; }
   <section class="screen hidden" id="screen-mypage">
     <div class="section">
       <h2 style="font-weight:normal; margin-top:0;">マイページ</h2>
-      <h3 style="color:var(--gold); font-weight:normal;">あなたのプロフィール</h3>
+      <div id="mp-idcard"></div>
+    </div>
+
+    <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">あなたのプロフィール</h3>
       <label>お名前・ニックネーム（任意）</label>
       <input type="text" id="mp-name" maxlength="15" placeholder="例：こうへい">
       <label>あなたの誕生日</label>
@@ -994,6 +1025,11 @@ input[type="date"] { max-width: 100%; min-width: 0; }
     </div>
 
     <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星詠みについて</h3>
+      <div class="mp-row"><span class="mp-label">星詠みとかさね星読み</span><button type="button" class="back-btn" id="mp-open-method">見る</button></div>
+    </div>
+
+    <div class="section">
       <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">規約・ポリシー</h3>
       <div class="mp-row"><span class="mp-label">利用規約</span><button type="button" class="back-btn" id="mp-open-terms">見る</button></div>
       <div class="mp-row"><span class="mp-label">プライバシーポリシー</span><button type="button" class="back-btn" id="mp-open-privacy">見る</button></div>
@@ -1008,6 +1044,43 @@ input[type="date"] { max-width: 100%; min-width: 0; }
         <button type="button" class="danger-btn" id="mp-delete-yes">本当に削除する</button>
         <button type="button" class="ghost" id="mp-delete-no">やめておく</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ===== 星詠みとかさね星読み（読み方） ===== -->
+  <section class="screen hidden" id="screen-method">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="method-back">← 戻る</button>
+      <h2>星詠みとかさね星読み</h2>
+    </div>
+    <div class="section">
+      <img data-mascot alt="星詠みの子" class="character">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">月子と、この場所のこと</h3>
+      <p style="line-height:1.9;">わたしは月子。夜空の小さな観測所で、星の声を集めている案内役です。</p>
+      <p style="line-height:1.9;">星の声は、ひとつでは小さくても、重なると強くなります。ある晩、その重なりがいちばん明るく光ることに気づいてから、わたしは「重なったところだけを読む」ようになりました。それが、星詠みの読み方です。</p>
+      <p class="disclaimer">月子は、星詠みの案内役として生まれたキャラクターです。実在の占い師ではありません。権威ではなく、読み方の透明さでお応えする場所でありたいと思っています。</p>
+    </div>
+    <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">かさね星読みの読み方</h3>
+      <div id="method-diagram"></div>
+      <p style="line-height:1.9;">ひとつの占いは、ひとつの星の光。星詠みは六つの光を重ね、重なったところだけを読みます。重なったテーマは、あなたの「核」に近いものです。</p>
+      <ul class="short-lines">
+        <li>星座 ― 生まれた日の星の配置から、あなたの土台を読みます</li>
+        <li>干支 ― 生まれ年の巡りから、進み方の癖を読みます</li>
+        <li>数秘 ― 誕生日の数から、人生のテーマを読みます</li>
+        <li>血液型 ― 気質の色合いを読みます</li>
+        <li>元素 ― 星座の元素から、人との温度の取り方を読みます</li>
+        <li>パーソナリティ ― 16のタイプから、考え方の癖を読みます</li>
+      </ul>
+    </div>
+    <div class="section">
+      <h3 style="color:var(--gold); font-weight:normal; margin-top:0;">星詠みの約束</h3>
+      <ul class="promise-list">
+        <li>結果は、最初から全部見せます。隠して焦らすことはしません。</li>
+        <li>不安を煽りません。未来を断言する言葉も使いません。</li>
+        <li>あなたのデータは、この端末の中だけに保存されます。サーバーへは送りません。</li>
+      </ul>
+      <p class="disclaimer" style="margin-top:14px;">星詠みは、占星術・数秘術・干支・血液型占いの象徴を用いた娯楽コンテンツです。科学的な性格判定や未来予知ではありません。</p>
     </div>
   </section>
 
@@ -1615,6 +1688,7 @@ function persistInputs(inp){
   saveProfile({name: inp.userName, blood: inp.blood, personality: inp.personality, birthday: inp.birthday});
   savePartner({relation: inp.relation, name: inp.partnerName, birthday: inp.partnerBd});
   hyStore.set("lastResult", inp);
+  hyStore.set("readingCount", (hyStore.get("readingCount") || 0) + 1);
 }
 const CONCERN_LABELS = {"恋愛": "恋愛・相手の気持ち", "仕事": "仕事・キャリア", "人間関係": "人間関係・家族", "自分": "自分自身の本質"};
 function buildConfirm(){
@@ -1720,6 +1794,85 @@ function visualCircle(card, glyph, cls){
   return v;
 }
 
+// ===== v1.5: かさね星読みの図解・星図カード =====
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs){
+  const n = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v));
+  return n;
+}
+// 中心のキーワードのまわりに、寄与した占いを円で並べ、線で結ぶ図
+function buildOverlapDiagram(centerText, nodes){
+  const svg = svgEl("svg", {viewBox: "0 0 320 216", "class": "kasane-svg", role: "img", "aria-label": "かさね星読みの図解"});
+  const cx = 160, cy = 108, rx = 116, ry = 74;
+  const pts = nodes.map((nd, i) => {
+    const ang = (-90 + (360 / Math.max(nodes.length, 1)) * i) * Math.PI / 180;
+    return {nd, x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang)};
+  });
+  pts.forEach(p => svg.appendChild(svgEl("line", {x1: cx, y1: cy, x2: p.x.toFixed(1), y2: p.y.toFixed(1), stroke: "rgba(212,181,255,0.45)", "stroke-width": "1"})));
+  pts.forEach(p => {
+    svg.appendChild(svgEl("circle", {cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: "21", fill: "#1d1440", stroke: "rgba(240,217,168,0.65)", "stroke-width": "1.2"}));
+    const g = svgEl("text", {x: p.x.toFixed(1), y: (p.y + 5).toFixed(1), "text-anchor": "middle", "font-size": "13", fill: "#f0d9a8"});
+    g.textContent = p.nd.glyph || "✦";
+    svg.appendChild(g);
+    const lab = svgEl("text", {x: p.x.toFixed(1), y: (p.y + 36).toFixed(1), "text-anchor": "middle", "font-size": "10.5", fill: "#e8e0ff"});
+    lab.textContent = p.nd.label;
+    svg.appendChild(lab);
+  });
+  svg.appendChild(svgEl("circle", {cx, cy, r: "37", fill: "rgba(240,217,168,0.10)", stroke: "#f0d9a8", "stroke-width": "1.4"}));
+  const ct = svgEl("text", {x: cx, y: cy + (centerText.length <= 2 ? 7 : 6), "text-anchor": "middle", "font-size": centerText.length <= 2 ? "20" : (centerText.length === 3 ? "17" : "13.5"), fill: "#f0d9a8", "font-weight": "bold"});
+  ct.textContent = centerText;
+  svg.appendChild(ct);
+  return svg;
+}
+function fmtBirthday(bd){
+  if(!bd) return "";
+  const [y, m, d] = String(bd).split("-").map(Number);
+  return (y && m && d) ? `${y}年${m}月${d}日` : String(bd);
+}
+function moonPhaseIcon(date){
+  const REF = Date.UTC(2000, 0, 6, 18, 14);
+  const p = (((date.getTime() - REF) / 86400000 / 29.530588853) % 1 + 1) % 1;
+  const icons = [[0.03, "🌑"], [0.22, "🌒"], [0.28, "🌓"], [0.47, "🌔"], [0.53, "🌕"], [0.72, "🌖"], [0.78, "🌗"], [0.97, "🌘"], [1.01, "🌑"]];
+  return icons.find(([max]) => p < max)[1];
+}
+function buildStarRow(){
+  const count = hyStore.get("readingCount") || 0;
+  const row = el("div", "star-row");
+  if(count > 0){
+    const lit = Math.min(count, 12);
+    row.appendChild(document.createTextNode("★".repeat(lit) + (count > 12 ? ` +${count - 12}` : "")));
+    row.appendChild(el("span", "star-count", `鑑定 ${count} 回`));
+  } else {
+    row.appendChild(el("span", "star-note", "鑑定を受けるたびに、星がひとつ増えます"));
+  }
+  return row;
+}
+// 星図カード（結果・マイページ共通）。shareLineがあるときは共有プレビューも兼ねる
+function starCardElement(data, shareLine){
+  const wrap = el("div", "id-card share-preview");
+  wrap.appendChild(el("div", "sp-logo", "✧ HOSHIYOMI ✧"));
+  wrap.appendChild(el("div", "sp-label", "あなたの星の名前は"));
+  wrap.appendChild(el("div", "sp-name", data.starName));
+  if(shareLine) wrap.appendChild(el("div", "sp-line", shareLine));
+  const meta = [];
+  if(data.userName) meta.push(data.userName + "さん");
+  if(data.birthday) meta.push(fmtBirthday(data.birthday));
+  if(meta.length) wrap.appendChild(el("div", "id-meta", meta.join("｜")));
+  const chips = el("div", "id-chips");
+  const chipTexts = [data.z ? data.z.name : "", data.e ? `${etoAnimals[data.e]}年（${data.e}）` : "", data.num ? `数秘${data.num}` : "", data.blood ? data.blood + "型" : "", data.personality ? `${data.personality}${PERSONALITY_TYPES[data.personality] ? " " + PERSONALITY_TYPES[data.personality].name : ""}` : ""];
+  chipTexts.filter(t => t).forEach(t => chips.appendChild(el("span", "id-chip", t)));
+  wrap.appendChild(chips);
+  wrap.appendChild(buildStarRow());
+  wrap.appendChild(el("div", "sp-foot", "星が映す、あなたの物語。"));
+  return wrap;
+}
+let methodReturn = "mypage";
+function openMethod(from){
+  methodReturn = from || "mypage";
+  showScreen("screen-method");
+}
+
 // ===== 結果カード生成（視覚優先・占い別カード） =====
 function buildResultCards(inp){
   const [y, m, d] = inp.birthday.split("-").map(Number);
@@ -1766,25 +1919,36 @@ function buildResultCards(inp){
     paras.forEach(t => { const p = el("p", "", t); p.style.lineHeight = "1.9"; card.appendChild(p); });
     cards.push(card);
   }
-  // 2. 星の名前
+  // 2. 月子の要約（重なりの先出し）
+  {
+    const card = el("div", "stage-inner"); card.dataset.card = "summary";
+    card.appendChild(el("h3", "", "✦ 今夜の重なり ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    const sortedKw = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]);
+    const topKw = sortedKw[0];
+    const lines = [];
+    if(topKw){
+      lines.push(kwCount[topKw] >= 2
+        ? `今夜、星々が重なって指しているのは「${topKw}」です。`
+        : `今夜のキーワードは「${topKw}」です。`);
+      if(inp.event) lines.push(`あなたが話してくれた「${inp.event}」。その出来事の見方を変える鍵が、「${topKw}」にあります。`);
+      else if(inp.feeling) lines.push(`「${inp.feeling}」という気持ちのそばで、「${topKw}」が静かに光っています。`);
+      else if(inp.hope) lines.push(`「${inp.hope}」という願いへ向かう途中で、「${topKw}」が道しるべになります。`);
+      else lines.push(`今のあなたに、「${topKw}」というテーマが寄り添っています。`);
+      lines.push(`このあとの星々が、それぞれの言葉で「${topKw}」を照らします。`);
+    }
+    shortLines(card, lines.slice(0, 3));
+    cards.push(card);
+  }
+  // 3. 星の名前（星図カード）
   const myStar = starNameFor(z, num);
   const shareLine = dailyBank[seededIndex(`${inp.birthday}|${localDateKey()}|daily`, dailyBank.length)];
   {
     const card = el("div", "stage-inner"); card.dataset.card = "starname";
     card.style.textAlign = "center";
     card.appendChild(el("p", "logo", "YOUR STAR"));
-    const h = el("h3", "", `あなたの星の名前は「${myStar}」`);
-    h.style.fontSize = "1.35rem"; h.style.color = "var(--gold)"; h.style.fontWeight = "normal";
-    card.appendChild(h);
     card.appendChild(el("p", "", `${z.name}の象徴と、数秘${num}のテーマが重なって生まれた、あなただけの星の名前です。`));
-    const pv = el("div", "share-preview");
-    pv.appendChild(el("div", "sp-logo", "✧ HOSHIYOMI ✧"));
-    pv.appendChild(el("div", "sp-label", "あなたの星の名前は"));
-    pv.appendChild(el("div", "sp-name", myStar));
-    pv.appendChild(el("div", "sp-line", shareLine));
-    pv.appendChild(el("div", "sp-foot", "星が映す、あなたの物語。"));
-    card.appendChild(pv);
-    card.appendChild(el("p", "share-preview-note", "保存・シェアされるカードのイメージです"));
+    card.appendChild(starCardElement({userName: inp.userName, starName: myStar, birthday: inp.birthday, z, e, num, blood: inp.blood, personality: inp.personality}, shareLine));
+    card.appendChild(el("p", "share-preview-note", "保存・シェアされるカードのイメージです。この星図は、マイページでもいつでも見られます"));
     const shareBtn = el("button", "primary", "☾ 星のカードを保存・シェア");
     shareBtn.type = "button"; shareBtn.style.maxWidth = "320px"; shareBtn.style.margin = "14px auto 0";
     shareBtn.addEventListener("click", () => shareStarCard(myStar));
@@ -1797,8 +1961,8 @@ function buildResultCards(inp){
     visualCircle(card, ZODIAC_GLYPHS[zIdx < 0 ? 0 : zIdx]);
     kwChips(card, kwByMethod["星座"], sharedSet);
     shortLines(card, [
+      `${z.name}のあなたは、「${z.key}」人です`,
       `${z.element}の元素／支配星は${z.ruler}`,
-      `大切にしがちなのは「${z.key}」`,
       ctxLine(SIGN_CTX, inp.concern, z),
       z.soft
     ]);
@@ -1810,7 +1974,7 @@ function buildResultCards(inp){
     visualCircle(card, e);
     kwChips(card, kwByMethod["干支"], sharedSet);
     shortLines(card, [
-      `象徴は「${etoSoft[e]}」`,
+      `${etoAnimals[e]}年のあなたは、${etoSoft[e]}人です`,
       `この進み方が、今のあなたへの追い風です`
     ]);
     cards.push(card);
@@ -1821,7 +1985,7 @@ function buildResultCards(inp){
     visualCircle(card, String(num));
     kwChips(card, kwByMethod["数秘"], sharedSet);
     shortLines(card, [
-      `テーマは「${numerologyText[num].split("。")[0]}」`,
+      `ライフパス${num}のテーマは「${numerologyText[num].split("。")[0]}」。これが、あなたの進み方の軸です`,
       ctxLine(NUM_CTX, inp.concern, num, numerologyText[num].split("。")[0]),
       firstSentences(numerologyText[num].split("。").slice(1).join("。"), 80)
     ]);
@@ -1876,7 +2040,7 @@ function buildResultCards(inp){
     });
     card.appendChild(row);
     kwChips(card, kwByMethod["パーソナリティ"], sharedSet);
-    shortLines(card, [pt.trait, ctxLine(PERS_CTX, inp.concern, pt), pt.hint]);
+    shortLines(card, [`${inp.personality}のあなたは、${pt.trait}`, ctxLine(PERS_CTX, inp.concern, pt), pt.hint]);
     cards.push(card);
   }
   // 9. 関係（元素の相性）
@@ -1901,14 +2065,20 @@ function buildResultCards(inp){
     card.appendChild(titleNote);
     cards.push(card);
   }
-  // 10. 総合
+  // 10. かさね星読み（旧・総合）
   {
     const card = el("div", "stage-inner"); card.dataset.card = "synthesis";
-    card.appendChild(el("h3", "", "✦ 総合 — 重なっていたテーマ ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
-    card.appendChild(el("p", "synth-note", "複数の占いで重なっていたキーワードです。見方の違う占いが、同じ言葉にたどり着きました。"));
+    card.appendChild(el("h3", "", "✦ かさね星読み ✦")).style.cssText = "color:var(--gold);font-weight:normal;margin-top:0;";
+    card.appendChild(el("p", "synth-note", "いくつもの占いを重ね、重なったところだけを読む——それが星詠みの「かさね星読み」です。見方の違う占いが、同じ言葉にたどり着きました。"));
     const sorted = Object.keys(kwCount).sort((a, b) => kwCount[b] - kwCount[a]);
     const shared = sorted.filter(k => kwCount[k] >= 2);
     const singles = sorted.filter(k => kwCount[k] === 1);
+    const topShared = shared.length ? shared[0] : sorted[0];
+    if(topShared){
+      const nodes = (kwMethods[topShared] || []).map(mn => ({label: mn, glyph: METHOD_DOTS[mn] || "✦"}));
+      card.appendChild(buildOverlapDiagram(topShared, nodes));
+      card.appendChild(el("p", "synth-note", `中心の「${topShared}」は、${(kwMethods[topShared] || []).join("・")}が重なって指した言葉です。`));
+    }
     const renderKw = (k) => {
       const row = el("div", "synth-kw");
       row.appendChild(el("span", "kw-chip" + (kwCount[k] >= 2 ? " shared" : ""), k));
@@ -1934,6 +2104,10 @@ function buildResultCards(inp){
         ? `今のあなたに届いているテーマは「${top[0]}」。この言葉を、今夜の小さな合言葉にしてみてください。`
         : "星たちは静かに、あなたのそばにいます。今夜は結論を急がず、休むことを選んでください。";
     card.appendChild(el("p", "", msg)).style.lineHeight = "1.85";
+    const mBtn = el("button", "ghost method-link", "かさね星読みの読み方を見る");
+    mBtn.type = "button";
+    mBtn.addEventListener("click", () => openMethod("result"));
+    card.appendChild(mBtn);
     cards.push(card);
   }
   // 11. 締め
@@ -2321,6 +2495,46 @@ function renderCalendar(){
   moonBox.replaceChildren();
   moonBox.appendChild(el("strong", "", `${calSelected}｜${moonPhaseName(selDate)}`)).style.color = "var(--gold)";
   moonBox.appendChild(el("p", "", "月の満ち欠けは、心のリズムと重なると言われます。記録した日の天気と一緒に、静かに振り返ってみてください。"));
+  // 月相ストリップ（表示月の月の満ち欠け）
+  const strip = $("cal-moon-strip");
+  if(strip){
+    strip.replaceChildren();
+    [1, 8, 15, 22, days].filter((v, i, a) => a.indexOf(v) === i).forEach(dd => {
+      const dt = new Date(y, m, dd);
+      const cell = el("div", "moon-cell");
+      cell.appendChild(el("span", "moon-ico", moonPhaseIcon(dt)));
+      cell.appendChild(el("span", "moon-lab", `${dd}日 ${moonPhaseName(dt)}`));
+      strip.appendChild(cell);
+    });
+  }
+  // 先月の星（先月の記録があるときだけ）
+  const lmBox = $("cal-lastmonth");
+  if(lmBox){
+    lmBox.replaceChildren();
+    const baseD = new Date();
+    const ly = baseD.getMonth() === 0 ? baseD.getFullYear() - 1 : baseD.getFullYear();
+    const lm = baseD.getMonth() === 0 ? 11 : baseD.getMonth() - 1;
+    const prefix = `${ly}-${String(lm + 1).padStart(2, "0")}-`;
+    const lmEntries = Object.entries(reflections).filter(([k, v]) => k.startsWith(prefix) && v && v.weather);
+    if(lmEntries.length){
+      const freq = {};
+      lmEntries.forEach(([, v]) => { freq[v.weather] = (freq[v.weather] || 0) + 1; });
+      const topId = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0];
+      const wTop = WEATHERS.find(x => x.id === topId);
+      const LM_COMMENTS = {
+        "晴れ": "その明るさを、今月も連れていけますように。",
+        "晴れ時々くもり": "穏やかな日が中心の月でした。その穏やかさを、今月も大切に。",
+        "くもり": "曇りの日にも記録を続けたことが、静かな力になっています。",
+        "雨": "雨の日が多かった月でした。よく、ここまで歩いてきましたね。",
+        "雷雨": "揺れる日が多かった月でした。今月は、休む日を先に決めてしまいましょう。"
+      };
+      lmBox.appendChild(el("strong", "", "先月の星")).style.color = "var(--gold)";
+      lmBox.appendChild(el("p", "", `先月は${lmEntries.length}日、振り返りを残しました。いちばん多かったのは「${wTop ? wTop.label : topId}」の気分。${LM_COMMENTS[topId] || "その歩みが、今月の星を照らしています。"}`));
+      lmBox.style.display = "";
+    } else {
+      lmBox.style.display = "none";
+    }
+  }
   const detail = $("cal-day-detail");
   detail.replaceChildren();
   const entry = reflections[calSelected];
@@ -2380,6 +2594,16 @@ function offerToggle(btnId, panelId){
 // ===== マイページ =====
 function renderMypage(){
   const prof = getProfile();
+  const idBox = $("mp-idcard");
+  if(idBox){
+    idBox.replaceChildren();
+    const pz = profileZodiac();
+    if(pz){
+      idBox.appendChild(starCardElement({userName: prof.name, starName: starNameFor(pz.z, pz.num), birthday: pz.bd, z: pz.z, e: pz.e, num: pz.num, blood: prof.blood, personality: prof.personality}, null));
+    } else {
+      idBox.appendChild(el("p", "disclaimer", "誕生日を登録すると、あなたの星図カードがここに表示されます。"));
+    }
+  }
   $("mp-name").value = prof.name || "";
   $("mp-birthday").value = prof.birthday || "";
   $("mp-blood").value = prof.blood || "";
@@ -2540,6 +2764,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("mp-open-terms").addEventListener("click", () => openLegal("terms"));
   $("mp-open-privacy").addEventListener("click", () => openLegal("privacy"));
+  $("mp-open-method").addEventListener("click", () => openMethod("mypage"));
+  $("method-back").addEventListener("click", () => {
+    if(methodReturn === "result"){ showScreen("screen-result"); }
+    else { goTab("mypage"); }
+  });
+  $("method-diagram").appendChild(buildOverlapDiagram("あなたの核", [
+    {label: "星座", glyph: "星"}, {label: "干支", glyph: "支"}, {label: "数秘", glyph: "数"},
+    {label: "血液型", glyph: "血"}, {label: "元素", glyph: "元"}, {label: "パーソナリティ", glyph: "心"}
+  ]));
   $("mp-delete").addEventListener("click", () => $("mp-delete-confirm").classList.remove("hidden"));
   $("mp-delete-no").addEventListener("click", () => $("mp-delete-confirm").classList.add("hidden"));
   $("mp-delete-yes").addEventListener("click", () => {
