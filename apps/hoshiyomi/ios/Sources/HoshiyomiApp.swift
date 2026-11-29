@@ -171,7 +171,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandler {
         let state = await currentState()
         guard let data = try? JSONSerialization.data(withJSONObject: state),
               let json = String(data: data, encoding: .utf8) else { return }
-        webView?.evaluateJavaScript("window.__hyStoreReceive && window.__hyStoreReceive(\(json))")
+        webView?.evaluateJavaScript("window.__hyStoreReceive && window.__hyStoreReceive(\(json))", completionHandler: nil)
     }
 
     @MainActor
@@ -184,7 +184,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandler {
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return }
-        webView?.evaluateJavaScript("window.__hyStoreResult && window.__hyStoreResult(\(json))")
+        webView?.evaluateJavaScript("window.__hyStoreResult && window.__hyStoreResult(\(json))", completionHandler: nil)
     }
 
     private func purchase(_ productId: String) async {
