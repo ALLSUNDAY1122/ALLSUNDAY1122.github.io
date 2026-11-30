@@ -22,7 +22,8 @@ for pid in ["jp.allsunday1122.hoshiyomi.premium.monthly",
             "jp.allsunday1122.hoshiyomi.reading.self",
             "jp.allsunday1122.hoshiyomi.reading.pair"]:
     assert pid in html, f"FAIL: product id missing: {pid}"
-assert html.count("大丈夫") == 1, "FAIL: 大丈夫 must appear exactly once"
+# Round 2: ステージ1の弱りの日向け受け止め文（無理に前向きに変えなくても大丈夫です）を採用したため2回が正
+assert html.count("大丈夫") == 2, "FAIL: 大丈夫 must appear exactly twice"
 assert "backdrop-filter" not in html, "FAIL: backdrop-filter must not be used"
 if "【要確定" in html:
     print("WARN: 特商法の事業者情報に【要確定】が残っています（本審査提出前に確定が必要）")
