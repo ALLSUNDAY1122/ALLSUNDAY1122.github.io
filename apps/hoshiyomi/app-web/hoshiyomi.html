@@ -494,6 +494,7 @@ button.ghost {
 .screen, .section, .stage-card, .stage-inner, .wizard-step { transition: none !important; animation: none !important; }
 /* Build 12: 非表示の画面は合成ツリーから完全に外す（残像の温床になる層を残さない） */
 .screen.hidden, .wizard-step.hidden { display: none !important; }
+.hidden { display: none !important; } /* Build 12 fix: hidden は .wizard-nav 等の display 指定に必ず勝つ */
 .card-head-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .tsukiko-face { width: 36px; height: auto; flex: none; }
 .tsukiko-line { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; line-height: 1.85; }
@@ -2327,6 +2328,7 @@ function formError(msg){
 }
 function showStep(n){
   hearing.step = n;
+  const hq = $("hearing-quick"); if(hq) hq.classList.add("hidden");
   for(let i = 1; i <= 4; i++){
     const s = $("step-" + i);
     if(s && i !== n) s.classList.add("hidden");
@@ -2345,6 +2347,7 @@ function showStep(n){
   scrollTop();
 }
 function wizardNext(){
+  if(hearingMode === "quick") return;
   const err = $("form-error"); if(err) err.hidden = true;
   if(hearing.step === 1){
     const c = $("concern").value;
@@ -2362,6 +2365,7 @@ function wizardNext(){
   showScreen("screen-confirm");
 }
 function wizardBack(){
+  if(hearingMode === "quick") return;
   const err = $("form-error"); if(err) err.hidden = true;
   if(hearing.step > 1) showStep(hearing.step - 1);
 }
