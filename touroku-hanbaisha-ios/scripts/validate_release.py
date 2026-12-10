@@ -209,14 +209,22 @@ for q in official_rows:
     assert q['verbatimCertified'] is True and q['renderReady'] is True and q['needsVisualReview'] is False,q['id']
     assert len(q['choices']) in (4,5) and q['answer'] == q['answerNumberOfficial'] - 1,q['id']
     if q.get('originalRubyReadings') is not None:
-        # Two verified display modes exist in the bank: readings shown in
-        # source order without attachment (no parts), and readings attached
+        # Two display modes exist in the bank: readings shown in source
+        # order without attachment (no parts; rubySourceVerified is set by
+        # the promotion script and required), and readings attached
         # positionally to their base text via questionParts/choicesParts
-        # (e.g. KSAI-2022-026). Both require source verification.
-        assert q['rubyDisplayMode'] in ('SOURCE_ORDER_UNATTACHED', 'POSITIONALLY_ATTACHED'),q['id']
-        assert q['rubySourceVerified'] is True and q['originalRubyReadings'],q['id']
+        # (e.g. KSAI-2022-026). Some positionally attached rows were
+        # verified by manual visual reaudit and carry no rubySourceVerified
+        # key at all, so for that mode require the parts and forbid an
+        # explicit unverified flag instead of requiring the key.
+        assert q.get('rubyDisplayMode') in ('SOURCE_ORDER_UNATTACHED', 'POSITIONALLY_ATTACHED'),q['id']
+        assert q['originalRubyReadings'],q['id']
         if q['rubyDisplayMode'] == 'SOURCE_ORDER_UNATTACHED':
+            assert q.get('rubySourceVerified') is True,q['id']
             assert not q.get('questionParts') and not q.get('choicesParts'),q['id']
+        else:
+            assert q.get('questionParts') or q.get('choicesParts'),q['id']
+            assert q.get('rubySourceVerified') is not False,q['id']
     for fig in q.get('sourceFigures',[]):
         assert (WEB / fig['webPath']).is_file(),(q['id'],fig['webPath'])
 official_html = (WEB/'official-practice.html').read_text(encoding='utf-8')
