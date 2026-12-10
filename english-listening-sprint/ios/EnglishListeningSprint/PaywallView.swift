@@ -89,6 +89,8 @@ struct PaywallView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Link("プライバシーポリシー", destination: URL(string: "https://allsunday1122.github.io/english-listening-sprint/privacy.html")!)
                         Link("利用規約", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                        Link("特定商取引法に基づく表記", destination: URL(string: "https://allsunday1122.github.io/legal/tokusho.html")!)
+                        Link("問い合わせ", destination: URL(string: "mailto:morita.apps.support@gmail.com")!)
                     }
                     .font(.footnote)
                     .tint(SprintTheme.accent)
