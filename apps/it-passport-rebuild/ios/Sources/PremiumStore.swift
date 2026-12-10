@@ -151,6 +151,9 @@ struct PremiumSettingsView: View {
                         .font(.footnote)
                     Link("サブスクリプション管理", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
                     Link("利用規約（Apple標準EULA）", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    Link("プライバシーポリシー", destination: URL(string: "https://allsunday1122.github.io/apps/it-passport-rebuild/privacy.html")!)
+                    Link("特定商取引法に基づく表記", destination: URL(string: "https://allsunday1122.github.io/legal/tokusho.html")!)
+                    Link("問い合わせ: morita.apps.support@gmail.com", destination: URL(string: "mailto:morita.apps.support@gmail.com")!)
                 }
                 Section {
                     Button("購入を復元") { Task { await premium.restore() } }.disabled(premium.busy)

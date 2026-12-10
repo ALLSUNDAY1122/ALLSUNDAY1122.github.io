@@ -142,6 +142,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFFA9B0BF), fontSize: 12),
                   ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      TextButton(onPressed: () => launchUrl(Uri.parse('https://allsunday1122.github.io/shiwake-swipe/privacy.html')), child: const Text('プライバシーポリシー')),
+                      TextButton(onPressed: () => launchUrl(Uri.parse('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')), child: const Text('利用規約')),
+                      TextButton(onPressed: () => launchUrl(Uri.parse('https://allsunday1122.github.io/legal/tokusho.html')), child: const Text('特定商取引法に基づく表記')),
+                      TextButton(onPressed: () => launchUrl(Uri.parse('mailto:morita.apps.support@gmail.com')), child: const Text('問い合わせ: morita.apps.support@gmail.com')),
+                    ],
+                  ),
                 ]),
               ),
             ),

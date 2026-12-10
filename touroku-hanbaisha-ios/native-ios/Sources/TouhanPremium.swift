@@ -110,6 +110,8 @@ struct TouhanPaywall: View {
                     Link("サブスクリプション管理", destination: URL(string:"https://apps.apple.com/account/subscriptions")!)
                     Link("プライバシーポリシー", destination: URL(string:"https://allsunday1122.github.io/touroku-hanbaisha-sprint/privacy.html")!)
                     Link("利用規約（Apple標準EULA）", destination: URL(string:"https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    Link("特定商取引法に基づく表記", destination: URL(string:"https://allsunday1122.github.io/legal/tokusho.html")!)
+                    Link("問い合わせ: morita.apps.support@gmail.com", destination: URL(string:"mailto:morita.apps.support@gmail.com")!)
                     Text(premium.message).accessibilityIdentifier("purchaseStatus")
                 }.padding()
             }.navigationTitle("プレミアム").toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } } }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import {
   AppButton,
   commonStyles,
@@ -97,6 +97,17 @@ export default function RecordsScreen() {
             </View>
           ))
         )}
+      </Section>
+
+      <Section title="法務・問い合わせ">
+        <View style={commonStyles.row}>
+          <AppButton label="プライバシーポリシー" variant="secondary" onPress={() => void Linking.openURL('https://allsunday1122.github.io/toru-tango/privacy-policy.html')} />
+          <AppButton label="利用規約" variant="secondary" onPress={() => void Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')} />
+        </View>
+        <View style={commonStyles.row}>
+          <AppButton label="特定商取引法に基づく表記" variant="secondary" onPress={() => void Linking.openURL('https://allsunday1122.github.io/legal/tokusho.html')} />
+          <AppButton label="問い合わせ: morita.apps.support@gmail.com" variant="secondary" onPress={() => void Linking.openURL('mailto:morita.apps.support@gmail.com')} />
+        </View>
       </Section>
 
       <Section title="バックアップ">

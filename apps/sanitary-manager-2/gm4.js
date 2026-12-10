@@ -59,13 +59,13 @@ function premiumStatusLabel(){
 function premiumPlansHTML(){
   const st=window.SM2_STORE;
   if(st.isPremium){
-    return `<div class="card setting"><h3>プレミアム</h3><p><strong>${premiumStatusLabel()}</strong></p><p>全300問・全30セット・全分野・苦手復習を利用できます。</p>${st.entitlementSource==='monthly'?'<button class="primarycta" onclick="manageSubscriptions()"><span><strong>サブスクリプションを管理</strong><small>App Storeで更新・解約を確認</small></span><span class="arr">→</span></button>':''}<div class="databtns" style="margin-top:10px"><button onclick="restorePurchase()">購入を復元</button></div></div>`;
+    return `<div class="card setting"><h3>プレミアム</h3><p><strong>${premiumStatusLabel()}</strong></p><p>全300問・全30セット・全分野・苦手復習を利用できます。</p>${st.entitlementSource==='monthly'?'<button class="primarycta" onclick="manageSubscriptions()"><span><strong>サブスクリプションを管理</strong><small>App Storeで更新・解約を確認</small></span><span class="arr">→</span></button>':''}<div class="databtns" style="margin-top:10px"><button onclick="restorePurchase()">購入を復元</button></div><p><a href="https://allsunday1122.github.io/health-manager-2/privacy.html">プライバシーポリシー</a>　<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">利用規約</a>　<a href="https://allsunday1122.github.io/legal/tokusho.html">特定商取引法に基づく表記</a>　<a href="mailto:morita.apps.support@gmail.com">問い合わせ: morita.apps.support@gmail.com</a></p></div>`;
   }
   return `<div class="card setting"><h3>全300問を解放</h3><p>月額と買い切りは同じ機能です。続けるきっかけを作るなら月額、期限を気にせず使うなら買い切りを選べます。</p>
   <button class="primarycta" onclick="purchaseTier('monthly')"><span><strong>月額プラン</strong><small>学習を続けるきっかけに・${esc(st.monthlyPrice)}</small></span><span class="arr">→</span></button>
   <button class="action" style="margin-top:10px" onclick="purchaseTier('lifetime')"><span><strong>買い切り</strong><small>期限なし・${esc(st.lifetimePrice)}</small></span><span class="arr">→</span></button>
   <div class="databtns" style="margin-top:10px"><button onclick="restorePurchase()">購入を復元</button></div>
-  <p style="margin-top:12px">無料版では最新1回相当の30問と今日のスプリントを利用できます。購入後は全300問、全30セット、全分野、苦手復習を解放します。</p>${st.message?`<p>${esc(st.message)}</p>`:''}</div>`;
+  <p style="margin-top:12px">無料版では最新1回相当の30問と今日のスプリントを利用できます。購入後は全300問、全30セット、全分野、苦手復習を解放します。</p>${st.message?`<p>${esc(st.message)}</p>`:''}<p><a href="https://allsunday1122.github.io/health-manager-2/privacy.html">プライバシーポリシー</a>　<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">利用規約</a>　<a href="https://allsunday1122.github.io/legal/tokusho.html">特定商取引法に基づく表記</a>　<a href="mailto:morita.apps.support@gmail.com">問い合わせ: morita.apps.support@gmail.com</a></p></div>`;
 }
 function showPaywall(){
   setApp(topBlock('プレミアム','学びを続ける','自分に合う支払い方で、全300問を使えます。')+`<div class="sec settings storekit-panel paywall">${premiumPlansHTML()}</div>`+nav('settings'));

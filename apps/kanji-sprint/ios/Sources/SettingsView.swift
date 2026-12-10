@@ -43,6 +43,12 @@ struct SettingsView: View {
                             .foregroundStyle(Palette.sub)
                     }
                 }
+                Section("法務・問い合わせ") {
+                    Link("プライバシーポリシー", destination: URL(string: "https://allsunday1122.github.io/apps/kanji-sprint/privacy.html")!)
+                    Link("利用規約（Apple標準EULA）", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    Link("特定商取引法に基づく表記", destination: URL(string: "https://allsunday1122.github.io/legal/tokusho.html")!)
+                    Link("問い合わせ: morita.apps.support@gmail.com", destination: URL(string: "mailto:morita.apps.support@gmail.com")!)
+                }
                 Section("学習記録") {
                     Button("学習記録をリセット", role: .destructive) {
                         showResetConfirm = true

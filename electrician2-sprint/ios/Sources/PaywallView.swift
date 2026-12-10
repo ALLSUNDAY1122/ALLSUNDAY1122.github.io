@@ -99,6 +99,8 @@ struct PaywallView: View {
                 Link("プライバシーポリシー", destination: Self.privacyPolicyURL)
                     .accessibilityIdentifier("privacy-policy-link")
                 Link("利用規約", destination: Self.termsOfUseURL)
+                Link("特定商取引法に基づく表記", destination: URL(string: "https://allsunday1122.github.io/legal/tokusho.html")!)
+                Link("問い合わせ: morita.apps.support@gmail.com", destination: URL(string: "mailto:morita.apps.support@gmail.com")!)
                     .accessibilityIdentifier("terms-of-use-link")
             }
             .font(.system(size: 12, weight: .bold)).foregroundStyle(ETheme.blue)
