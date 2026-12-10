@@ -30,7 +30,7 @@ EXPECTED_EXPORT_COMPLIANCE = "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO"
 EXPECTED_CHAPTER_COUNTS = {1: 20, 2: 20, 3: 40, 4: 20, 5: 20}
 
 app = json.loads((IOS / "app.json").read_text(encoding="utf-8"))['expo']
-assert app['version'] == '1.0.0'
+assert app['version'] == '1.0.1'
 assert app['ios']['bundleIdentifier'] == EXPECTED_BUNDLE
 assert app['extra']['webAppUrl'] == EXPECTED_OFFICIAL_URL
 assert app['ios']['icon'].endswith('AppIcon-1024.png')
@@ -39,7 +39,7 @@ project = (NATIVE / "project.yml").read_text(encoding="utf-8")
 for token in (
     EXPECTED_BUNDLE,
     EXPECTED_TEAM,
-    'MARKETING_VERSION: 1.0.0',
+    'MARKETING_VERSION: 1.0.1',
     'ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon',
     EXPECTED_ORIENTATIONS,
     EXPECTED_EXPORT_COMPLIANCE,
