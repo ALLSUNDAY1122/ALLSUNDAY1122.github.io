@@ -1608,6 +1608,10 @@ workflows:
           cd "$CM_BUILD_DIR/shiwake-swipe/flutter_app"
           flutter --version
           flutter create --platforms=ios .
+          # flutter create may overwrite test/widget_test.dart with the
+          # default counter template (imports package:material_ui and MyApp,
+          # which do not exist in this app); drop that generated template.
+          if grep -q 'package:material_ui' test/widget_test.dart 2>/dev/null; then rm -f test/widget_test.dart; fi
           flutter pub get
       - name: Set exact App Store bundle ID and Japanese-only localizations
         script: |

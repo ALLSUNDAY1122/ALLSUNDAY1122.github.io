@@ -209,8 +209,14 @@ for q in official_rows:
     assert q['verbatimCertified'] is True and q['renderReady'] is True and q['needsVisualReview'] is False,q['id']
     assert len(q['choices']) in (4,5) and q['answer'] == q['answerNumberOfficial'] - 1,q['id']
     if q.get('originalRubyReadings') is not None:
-        assert q['rubyDisplayMode'] == 'SOURCE_ORDER_UNATTACHED' and q['rubySourceVerified'] is True,q['id']
-        assert q['originalRubyReadings'] and not q.get('questionParts') and not q.get('choicesParts'),q['id']
+        # Two verified display modes exist in the bank: readings shown in
+        # source order without attachment (no parts), and readings attached
+        # positionally to their base text via questionParts/choicesParts
+        # (e.g. KSAI-2022-026). Both require source verification.
+        assert q['rubyDisplayMode'] in ('SOURCE_ORDER_UNATTACHED', 'POSITIONALLY_ATTACHED'),q['id']
+        assert q['rubySourceVerified'] is True and q['originalRubyReadings'],q['id']
+        if q['rubyDisplayMode'] == 'SOURCE_ORDER_UNATTACHED':
+            assert not q.get('questionParts') and not q.get('choicesParts'),q['id']
     for fig in q.get('sourceFigures',[]):
         assert (WEB / fig['webPath']).is_file(),(q['id'],fig['webPath'])
 official_html = (WEB/'official-practice.html').read_text(encoding='utf-8')
