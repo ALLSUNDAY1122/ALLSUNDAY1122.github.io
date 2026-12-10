@@ -97,7 +97,9 @@ workflows:
           assert "自動更新されます" in paywall_source
           assert "購入を復元" in paywall_source
           assert "プライバシーポリシー" in paywall_source and "利用規約" in paywall_source
-          assert "CURRENT_PROJECT_VERSION: 7" in project_source
+          assert "CURRENT_PROJECT_VERSION: 8" in project_source
+          assert "MARKETING_VERSION: 1.0.1" in project_source
+          assert "legal/tokusho.html" in paywall_source and "morita.apps.support@gmail.com" in paywall_source
           free_lessons = [
               lesson for lesson in lessons
               if int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 6
@@ -181,7 +183,7 @@ workflows:
           app = Path(sys.argv[1])
           info = plistlib.loads((app / "Info.plist").read_bytes())
           assert info.get("CFBundleIdentifier") == "jp.allsunday1122.englishlistening"
-          assert info.get("CFBundleShortVersionString") == "1.0.0"
+          assert info.get("CFBundleShortVersionString") == "1.0.1"
           assert str(info.get("CFBundleVersion", "")).isdigit()
           assert (app / "PrivacyInfo.xcprivacy").is_file()
           assert (app / "Assets.car").is_file()
