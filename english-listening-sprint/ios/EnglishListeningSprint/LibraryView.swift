@@ -11,7 +11,7 @@ struct LibraryView: View {
     }
 
     private var themeCount: Int {
-        Set(store.lessons.map { $0.id.filter(\.isNumber) }).count
+        Set(store.lessons.compactMap { Int($0.id.suffix(2)) }).count
     }
 
     var body: some View {
