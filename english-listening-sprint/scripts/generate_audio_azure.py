@@ -97,10 +97,13 @@ def generate_one(job):
                 temp_output.replace(output)
                 return "generated", relative_path, None
 
-            message = f"HTTP {response.status_code}: {response.text[:250]}"
-            if response.status_code != 429 and not 500 <= response.status_code <= 599:
-                return "failed", relative_path, message
-            last_error = message
+            if response.status_code == 200:
+                last_error = f"HTTP 200 but MP3 payload is too small: {len(response.content)} bytes"
+            else:
+                message = f"HTTP {response.status_code}: {response.text[:250]}"
+                if response.status_code != 429 and not 500 <= response.status_code <= 599:
+                    return "failed", relative_path, message
+                last_error = message
             retry_after = response.headers.get("Retry-After")
             delay = min(int(retry_after), 30) if retry_after and retry_after.isdigit() else min(2 ** attempt, 20)
         except Exception as error:
