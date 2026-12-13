@@ -106,7 +106,7 @@ workflows:
                   if int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 6
               }
               assert free_numbers == set(range(1, 7)), (region, free_numbers)
-              theme_numbers = {int(re.search(r"(\\d+)$", lesson["id"]).group(1)) for lesson in region_lessons}
+              theme_numbers = {int(re.search(r"(\d+)$", lesson["id"]).group(1)) for lesson in region_lessons}
               assert len(region_lessons) == 30, (region, len(region_lessons))
               assert theme_numbers == set(range(1, 31)), (region, theme_numbers)
           print("PASS: StoreKit product IDs and 30 free lessons (themes 01-06 across 5 regions)")
@@ -136,7 +136,7 @@ workflows:
           added_theme_audio_paths = [
               item["path"]
               for lesson in lessons
-              if 21 <= int(re.search(r"(\\d+)$", lesson["id"]).group(1)) <= 30
+              if 21 <= int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 30
               for audio_map in (lesson["audio"], lesson["short"]["audio"])
               for item in audio_map.values()
           ]
