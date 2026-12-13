@@ -145,7 +145,10 @@ workflows:
           assert len(native_audio_paths) == 1560, len(native_audio_paths)
           assert len(set(native_audio_paths)) == 1560, "duplicate iOS audio references"
           assert set(native_audio_paths) == set(audio_paths), "iOS audio references differ from window.LESSONS"
-          missing = [path for path in native_audio_paths if not (root / path).is_file()]
+          missing = [
+              path for path in native_audio_paths
+              if not (root / path).is_file() or (root / path).stat().st_size <= 1000
+          ]
           assert not missing, f"missing audio files: {missing[:10]}"
 
           icon = root / "ios/EnglishListeningSprint/Assets.xcassets/AppIcon.appiconset/EnglishListeningSprint-1024.png"
