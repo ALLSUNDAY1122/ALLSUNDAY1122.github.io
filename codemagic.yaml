@@ -43,16 +43,7 @@ workflows:
           python3 -m pip install --disable-pip-version-check requests
           : "${AZURE_SPEECH_KEY:?AZURE_SPEECH_KEY is missing from azure_speech group}"
           : "${AZURE_SPEECH_REGION:?AZURE_SPEECH_REGION is missing from azure_speech group}"
-          pids=()
-          for region in Canada Australia "United Kingdom" "United States" India; do
-            (REGION_FILTER="$region" SLOT_FILTER="07,08,09,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30" python3 scripts/generate_audio_azure.py) &
-            pids+=("$!")
-          done
-          status=0
-          for pid in "${pids[@]}"; do
-            wait "$pid" || status=1
-          done
-          exit "$status"
+          EXPECTED_AUDIO_COUNT=520 AZURE_SPEECH_CONCURRENCY=5 SLOT_FILTER="21,22,23,24,25,26,27,28,29,30" python3 scripts/generate_audio_azure.py
       - name: Audit release content
         script: |
           python3 - "$CM_BUILD_DIR/english-listening-sprint" <<'PY'
@@ -115,7 +106,9 @@ workflows:
                   if int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 6
               }
               assert free_numbers == set(range(1, 7)), (region, free_numbers)
-              assert len(region_lessons) == 20, (region, len(region_lessons))
+              theme_numbers = {int(re.search(r"(\\d+)$", lesson["id"]).group(1)) for lesson in region_lessons}
+              assert len(region_lessons) == 30, (region, len(region_lessons))
+              assert theme_numbers == set(range(1, 31)), (region, theme_numbers)
           print("PASS: StoreKit product IDs and 30 free lessons (themes 01-06 across 5 regions)")
 
           audio_paths = []
@@ -132,10 +125,23 @@ workflows:
           for lesson in native_lessons:
               assert lesson.get("voices"), f"{lesson['id']}: voices missing"
               assert len(lesson["voices"]) == (2 if lesson["region"] == "Canada" else 6), lesson["id"]
-              native_audio_paths.extend(item["path"] for item in lesson["audio"].values())
-              native_audio_paths.extend(item["path"] for item in lesson["short"]["audio"].values())
+              lesson_audio = list(lesson["audio"].values()) + list(lesson["short"]["audio"].values())
+              for audio_item in lesson_audio:
+                  assert audio_item.get("azureVoice"), f"{lesson['id']}: azureVoice missing"
+                  assert audio_item.get("ssml"), f"{lesson['id']}: SSML missing"
+                  assert f'<voice name="{audio_item["azureVoice"]}">' in audio_item["ssml"], f"{lesson['id']}: SSML/azureVoice mismatch"
+              native_audio_paths.extend(item["path"] for item in lesson_audio)
           assert len(audio_paths) == 1560, len(audio_paths)
           assert len(set(audio_paths)) == 1560
+          added_theme_audio_paths = [
+              item["path"]
+              for lesson in lessons
+              if 21 <= int(re.search(r"(\\d+)$", lesson["id"]).group(1)) <= 30
+              for audio_map in (lesson["audio"], lesson["short"]["audio"])
+              for item in audio_map.values()
+          ]
+          assert len(added_theme_audio_paths) == 520, len(added_theme_audio_paths)
+          assert len(set(added_theme_audio_paths)) == 520
           assert len(native_audio_paths) == 1560, len(native_audio_paths)
           assert len(set(native_audio_paths)) == 1560, "duplicate iOS audio references"
           assert set(native_audio_paths) == set(audio_paths), "iOS audio references differ from window.LESSONS"
