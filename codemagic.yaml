@@ -193,7 +193,7 @@ workflows:
           info = plistlib.loads((app / "Info.plist").read_bytes())
           assert info.get("CFBundleIdentifier") == "jp.allsunday1122.englishlistening"
           assert info.get("CFBundleShortVersionString") == "1.1.1"
-          assert str(info.get("CFBundleVersion", "")) == "9"
+          assert str(info.get("CFBundleVersion", "")) == "10"
           assert (app / "PrivacyInfo.xcprivacy").is_file()
           assert (app / "Assets.car").is_file()
           assert (app / "embedded.mobileprovision").is_file()
