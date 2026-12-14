@@ -1908,7 +1908,7 @@ workflows:
         submit_to_app_store: false
 
   fp2-internal-testflight-build8:
-    name: FP2 1.0.1 Build 10 App Store Distribution
+    name: FP2 1.0.2 Build 10 App Store Distribution
     max_build_duration: 40
     instance_type: mac_mini_m2
     integrations:
@@ -1931,7 +1931,7 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           python3 fp2-manabi-sprint/ios/prepare-ios.py
-          test "$(git rev-parse HEAD:fp2-manabi-sprint)" = 'ec62afd9dc02c6fb17abf2abf8112ae2a8811dca'
+          test "$(git rev-parse HEAD:fp2-manabi-sprint)" = '48f4db31337f79979abe6bc96aa8fced462b2c04'
           diagram_dir=questions/verbatim/assets
           mkdir -p "fp2-manabi-sprint/ios/Web/$diagram_dir"
           for diagram in fp2-202405-q53-family-diagram.png fp2-202605-q55-family-diagram.png; do
@@ -1944,7 +1944,7 @@ workflows:
 
           path = Path('Web/bundle-evidence.json')
           evidence = json.loads(path.read_bytes())
-          assert evidence['version'] == '1.0.1' and evidence['build'] == '10'
+          assert evidence['version'] == '1.0.2' and evidence['build'] == '10'
 
           team = 'MN3D2ZM44N'
           bundle = 'com.allsunday1122.fp2manabisprint'
@@ -2025,7 +2025,7 @@ workflows:
           assert not profile['Entitlements'].get('get-task-allow')
           info = plistlib.loads((app / 'Info.plist').read_bytes())
           assert info['CFBundleIdentifier'] == 'com.allsunday1122.fp2manabisprint'
-          assert info['CFBundleShortVersionString'] == '1.0.1' and info['CFBundleVersion'] == '10'
+          assert info['CFBundleShortVersionString'] == '1.0.2' and info['CFBundleVersion'] == '10'
           assert info['UIDeviceFamily'] == [1], info['UIDeviceFamily']
           assert info['UISupportedInterfaceOrientations'] == ['UIInterfaceOrientationPortrait']
           assert info['ITSAppUsesNonExemptEncryption'] is False
@@ -2037,7 +2037,7 @@ workflows:
           for name in ('fp2-202405-q53-family-diagram.png', 'fp2-202605-q55-family-diagram.png'):
               asset = Path('questions/verbatim/assets') / name
               assert (app / 'Web' / asset).read_bytes() == (source / asset).read_bytes()
-          print('Signed 1.0.1 (10) IPA verified: 298 official questions and 2 original PNGs')
+          print('Signed 1.0.2 (10) IPA verified: 298 official questions and 2 original PNGs')
           PY
     artifacts:
       - build/fp2-internal/*.ipa
