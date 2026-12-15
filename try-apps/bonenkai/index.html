@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#201a34">
+<title>忘年会の余興、何する？｜幹事のための卓分けと進行台本｜呑み処アーケード</title>
+<meta name="description" content="忘年会の人数と空き時間から、2〜4人ずつの卓分け、遊ぶゲーム、幹事がそのまま読める一言を提案。各卓でiPhone 1台を使って遊べます。">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#251c36;--red:#a62b26;--gold:#ffcc69;--paper:#fff7e6;--muted:#675562}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;background:#201a34;color:var(--paper);line-height:1.7;overflow-wrap:anywhere}
+header,main,footer{max-width:1060px;width:92%;margin:auto}
+header,footer,.row,.brand,.tag,.pill{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding:20px 0;border-bottom:1px solid #ffffff35}
+.brand{font-weight:900;letter-spacing:.05em;font-size:1.14rem}
+.brand svg{width:38px;background:var(--paper);border-radius:50%}
+a{color:inherit;text-underline-offset:5px}
+header a{color:var(--gold);font-size:.92rem;font-weight:700}
+main{display:grid;grid-template-columns:43% 1fr;align-items:start;gap:5%;padding:42px 0}
+.intro{padding-top:10px}
+.tag{color:var(--gold);justify-content:flex-start;letter-spacing:.13em;font-weight:bold}
+.tag:before{content:"";width:34px;height:2px;background:currentColor}
+h1,h2,h3,p,blockquote,fieldset{margin:0}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(2.15rem,4.45vw,3.25rem);line-height:1.36;letter-spacing:.04em;margin:13px 0 15px}
+h1 em{font-style:normal;color:var(--gold)}
+.intro p{color:#eee2e6;line-height:1.9}
+.art{display:block;width:100%;max-width:440px;margin:12px auto}
+.sheet{color:var(--ink);border-radius:18px;background:var(--paper);padding:clamp(18px,3vw,34px);box-shadow:0 5px 0 #f2b759,0 12px 30px #100d22}
+h2{font-size:1.4rem;line-height:1.4}
+h3{font-size:1.05rem}
+input,button,.cta{font:inherit;color:inherit;min-height:46px;font-weight:bold;border-radius:10px;cursor:pointer}
+button,input{border:1px solid #cdbca7;background:transparent;padding:6px 12px}
+button{touch-action:manipulation}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:hover{border-color:var(--ink)}
+input{width:5.2rem;padding:3px 7px;text-align:center;font-size:1.2rem;background:white;cursor:text}
+input:invalid{border-color:var(--red)}
+:focus-visible{outline:3px solid #2683ac;outline-offset:3px}
+fieldset{padding:0;border:0;min-width:0;margin-top:17px}
+legend,.label{padding:0;font-weight:800;margin-bottom:7px;display:block}
+.row>*{flex:1;min-width:0}
+.row button{padding:7px 3px}
+.small,small{font-size:.9rem;color:var(--muted)}
+.count{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.count button{width:46px;font-size:1.25rem;padding:0}
+.count .small{margin-left:auto}
+#warning{color:var(--red);font-weight:bold}
+.result{position:relative;margin:21px 0 0;padding:17px 0 0;border-top:2px dashed #dbbfa1}
+.result:before,.result:after{content:"";position:absolute;top:-10px;width:18px;height:18px;border-radius:50%;background:#201a34}
+.result:before{left:calc(-9px - clamp(18px,3vw,34px))}.result:after{right:calc(-9px - clamp(18px,3vw,34px))}
+#groups{font-size:1.28rem;color:var(--red);font-weight:900}
+#plan{font-size:1.25rem;line-height:1.5;margin:13px 0 4px}
+#rules p+p{margin-top:4px}
+.speech{margin:18px 0;background:#f7e9d2;border-radius:12px;padding:14px 16px}
+.speech h3{color:var(--red);font-size:.93rem;margin-bottom:4px}
+blockquote{font-weight:600;line-height:1.8;user-select:text}
+#copy{width:100%;font-size:.92rem;min-height:44px;margin-top:11px;background:#fffbf2}
+#notice:not(:empty){margin-top:6px}
+.cta{display:flex;align-items:center;justify-content:center;background:var(--red);color:white;text-decoration:none;padding:13px 6px;gap:9px;text-align:center;line-height:1.5}
+.cta:hover{background:#84211f}
+.cta svg{width:20px;flex:none}
+.center{text-align:center;margin-top:9px}
+.guide{border-top:1px solid #ffffff35;padding:24px 0 0;margin-top:18px}
+.guide h2{color:var(--gold);font-size:1.17rem}
+.guide p{margin-top:8px;font-size:.96rem}
+.guide a{display:inline-block;color:#ffdb90;font-weight:bold;padding:11px 0}
+footer{border-top:1px solid #ffffff35;color:#d0c4d3;padding:20px 0 28px;font-size:.88rem;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:830px){
+header,main,footer{max-width:560px}
+main{display:flex;flex-direction:column;gap:0;padding:17px 0 26px}
+header{padding:12px 0}.brand{font-size:1rem;letter-spacing:0}.brand svg{width:32px}
+.intro{display:contents}.lead{width:100%;position:relative;padding:5px 0 17px}
+.tag{font-size:.9rem}.tag:before{width:20px}
+h1{font-size:clamp(1.25rem,6.55vw,2.4rem);line-height:1.32;letter-spacing:0;margin:12px 0 16px}
+.art{position:absolute;width:41%;right:-2%;top:8%;margin:0}
+.intro p{font-size:1rem;line-height:1.7}.sheet{width:100%}.guide{order:3;margin-top:32px;padding-top:18px}
+h2{font-size:1.22rem}
+}
+@media(max-width:400px){.art{width:38%;top:15%}.count{gap:6px}.count .small{margin-left:0}.count button{width:44px}.brand{font-size:.93rem}header a{font-size:.88rem}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><polygon points="7,7 20,14.5 9.5,21" fill="#e8863a"/><polygon points="41,7 28,14.5 38.5,21" fill="#e8863a"/><polygon points="10.5,9.5 18,14 12,18.5" fill="#8a4a1c"/><polygon points="37.5,9.5 30,14 36,18.5" fill="#8a4a1c"/><circle cx="24" cy="28" r="15" fill="#e8863a"/><path d="M24 41.5c-6.2 0-10.5-3.5-10.5-8.2 0-3 2.6-5.3 5.8-5.3h9.4c3.2 0 5.8 2.3 5.8 5.3 0 4.7-4.3 8.2-10.5 8.2z" fill="#fdf2e0"/><circle cx="18" cy="26" r="2" fill="#2a2233"/><circle cx="30" cy="26" r="2" fill="#2a2233"/><circle cx="24" cy="32.5" r="2.3" fill="#2a2233"/></svg>呑み処アーケード</div><a href="#guide">初めての方へ</a></header>
+<main>
+<div class="intro">
+<div class="lead">
+<div class="tag">忘年会の幹事さんへ</div>
+<h1>料理が来るまで、<br><em>何して遊ぶ？</em></h1>
+<svg class="art" viewBox="0 0 420 292" aria-hidden="true">
+<defs><g id="lamp"><path d="M0 -52V45" stroke="#ffc569" stroke-width="3"/><rect x="-15" y="-38" width="30" height="75" rx="5" fill="#130f23"/><rect x="-26" y="-30" width="52" height="60" rx="22" fill="#f4533b"/><path d="M-20 -23Q0 -16 20 -23M-25 -13Q0 -6 25 -13M-26 -3Q0 4 26 -3M-26 7Q0 14 26 7M-23 17Q0 24 23 17" fill="none" stroke="#ab2b25" stroke-width="3"/><ellipse rx="7" ry="19" fill="#ffb24e"/></g></defs>
+<circle cx="210" cy="144" r="121" fill="#342741"/>
+<path d="M0 7Q210 70 420 7" stroke="#dca55e" fill="none" stroke-width="3"/>
+<use href="#lamp" transform="translate(43 71)"/><use href="#lamp" transform="translate(377 71)"/>
+<ellipse cx="210" cy="212" rx="164" ry="71" fill="#100e22"/>
+<ellipse cx="210" cy="201" rx="164" ry="69" fill="#a24d2b"/>
+<ellipse cx="210" cy="188" rx="164" ry="68" fill="#f5ae50" stroke="#ffdb84" stroke-width="5"/>
+<g transform="translate(123 42) scale(3.6)"><polygon points="7,7 20,14.5 9.5,21" fill="#e8863a"/><polygon points="41,7 28,14.5 38.5,21" fill="#e8863a"/><polygon points="10.5,9.5 18,14 12,18.5" fill="#8a4a1c"/><polygon points="37.5,9.5 30,14 36,18.5" fill="#8a4a1c"/><circle cx="24" cy="28" r="15" fill="#e8863a"/><path d="M24 41.5c-6.2 0-10.5-3.5-10.5-8.2 0-3 2.6-5.3 5.8-5.3h9.4c3.2 0 5.8 2.3 5.8 5.3 0 4.7-4.3 8.2-10.5 8.2z" fill="#fdf2e0"/><circle cx="18" cy="26" r="2" fill="#2a2233"/><circle cx="30" cy="26" r="2" fill="#2a2233"/><circle cx="24" cy="32.5" r="2.3" fill="#2a2233"/></g>
+<g transform="translate(11 104) rotate(-12 60 60) scale(2.7)"><circle cx="12.5" cy="12" r="6.8" fill="#a9764f"/><circle cx="35.5" cy="12" r="6.8" fill="#a9764f"/><circle cx="12.5" cy="12" r="3.2" fill="#7c5233"/><circle cx="35.5" cy="12" r="3.2" fill="#7c5233"/><circle cx="24" cy="27.5" r="16" fill="#a9764f"/><ellipse cx="24" cy="33.5" rx="9" ry="6.8" fill="#e9d5b8"/><circle cx="17.5" cy="24.5" r="2.1" fill="#2a2233"/><circle cx="30.5" cy="24.5" r="2.1" fill="#2a2233"/><ellipse cx="24" cy="31.5" rx="2.6" ry="2" fill="#2a2233"/><path d="M24 33.5v2.6M24 36.1c-1.6 1.4-3.4 1.2-4.4.2M24 36.1c1.6 1.4 3.4 1.2 4.4.2" fill="none" stroke="#2a2233" stroke-width="1.4" stroke-linecap="round"/></g>
+<g transform="translate(279 99) rotate(12 60 60) scale(2.7)"><polygon points="8.5,5.5 20.5,13 10.5,21.5" fill="#9fb0d8"/><polygon points="39.5,5.5 27.5,13 37.5,21.5" fill="#9fb0d8"/><polygon points="11.5,9 18,13 12.8,17.8" fill="#f2a7c3"/><polygon points="36.5,9 30,13 35.2,17.8" fill="#f2a7c3"/><circle cx="24" cy="28" r="15" fill="#9fb0d8"/><circle cx="18" cy="26" r="2" fill="#2a2233"/><circle cx="30" cy="26" r="2" fill="#2a2233"/><polygon points="24,30.5 21.6,33.2 26.4,33.2" fill="#f2a7c3"/><path d="M24 33.2c0 2-1.4 3-3 3M24 33.2c0 2 1.4 3 3 3" fill="none" stroke="#2a2233" stroke-width="1.3" stroke-linecap="round"/><path d="M7 27.5h6.5M7.5 32l6-1.2M41 27.5h-6.5M40.5 32l-6-1.2" stroke="#5b6a8f" stroke-width="1.4" stroke-linecap="round"/></g>
+<g transform="translate(210 200) rotate(-8)"><rect x="-65" y="-33" width="130" height="72" rx="14" fill="#171328"/><rect x="-59" y="-28" width="118" height="58" rx="10" fill="#352347"/>
+<text text-anchor="middle" y="14" fill="#ffcf6c" font-family="monospace" font-size="43" font-weight="bold">7.77</text></g>
+<path d="M102 46v34m-15 -17h30m196 -18v28m-14 -14h28M56 227v30m-15 -15h30m289 -10v30m-15 -15h30" stroke="#ffdc86" stroke-linecap="round" stroke-width="6"/>
+</svg>
+<p>人数と時間を選ぶと、卓分けと<br>読み上げ用の台本ができます。</p>
+</div>
+<section class="guide" id="guide">
+<h2>初めての方へ</h2>
+<p>各卓でアプリを入れたiPhoneを1台用意。「本日のお客さま」で卓の人数を選び、「友人の部」からゲームを開きます。名前の入力はお好みで。</p>
+<p>1台しかないときは、2〜4人ずつ交代で。全員が遊ぶ時間は、卓数に合わせて長めに取ってください。</p>
+<a href="https://allsunday1122.github.io/try-apps/?via=777#party">先にブラウザで「7.77秒の挑戦状」を試す</a>
+</section>
+</div>
+<section class="sheet" aria-label="進行台本づくり">
+<h2>今夜の進行を決める</h2>
+<fieldset><legend>遊ぶ人数</legend>
+<div class="count"><button id="minus" aria-label="1人減らす">−</button><input id="people" type="number" inputmode="numeric" step="1" min="2" max="100" value="8" required aria-label="遊ぶ人数" aria-describedby="warning"><span>人</span><button id="plus" aria-label="1人増やす">＋</button><span class="small">2〜100人</span></div>
+<p id="warning" role="alert"></p></fieldset>
+<fieldset><legend>持ち時間の目安</legend>
+<div class="row"><button data-min="2" aria-pressed="true">約2分</button><button data-min="3" aria-pressed="false">約3分</button><button data-min="5" aria-pressed="false">約5分</button></div></fieldset>
+<noscript>卓分けにはJavaScriptを有効にしてください。2〜4人で遊ぶなら、まずは「絶妙タイマー」がおすすめです。</noscript>
+<div class="result" id="result" hidden>
+<div aria-live="polite" aria-atomic="true">
+<p id="groups"></p><p id="devices" class="small"></p>
+<h3 id="plan"></h3><div id="rules"></div>
+</div>
+<div class="speech"><h3>幹事の読み上げ台本</h3><blockquote id="script"></blockquote>
+<button id="copy">台本をコピー</button><p id="notice" class="small" role="status"></p></div>
+</div>
+<a class="cta" href="https://apps.apple.com/app/apple-store/id6794847479?pt=129206477&amp;ct=nomikaikanji26&amp;mt=8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="1" width="14" height="22" rx="3"/><path d="M10 19h4"/></svg>App Storeで呑み処アーケードを見る</a>
+<p class="small center">全19ゲーム ｜ 1台で2〜4人 ｜ 飲酒不要</p>
+</section></main>
+<footer><span>呑み処アーケード</span><span>時間は各卓で同時に遊ぶ場合の目安です。準備時間は別にお取りください。</span></footer>
+<script>
+'use strict';
+function makePlan(n,min){
+ const tables=Math.ceil(n/4),base=Math.floor(n/tables),extra=n%tables;
+ const sizes=Array.from({length:tables},(_,i)=>base+(i<extra?1:0));
+ const sets=[...new Set(sizes)].map(k=>[k,sizes.filter(v=>v===k).length]);
+ const split=sets.map(([size,count])=>size+'人のグループを'+count+'組').join('、');
+ const groups=sets.map(([size,count])=>size+'人 × '+count+'卓').join(' ＋ ');
+ const setup=tables===1?'この'+n+'人で、iPhoneを1台使って遊びましょう。':
+ '近くの人と、'+split+'作ってください。各卓にiPhoneを1台お願いします。';
+ const timer=['絶妙タイマー','1人ずつ目標の秒数でストップ。数字は3秒で消えます。','画面の秒数ぴったりを狙って、順番に止めてください。数字が消えたら、あとは勘です！'];
+ const quiz=['早押し雑学バトル','全7問。自分のボタンを早押しして4択に答えます。','問題が出たら、自分のボタンを早押し！ 最初に押した人が4択に答えます。'];
+ const wolf=['ワードウルフ','通常モード・議論2分を選択。お題は1人ずつこっそり確認します。','お題が違う人が1人だけいます。お題そのものは言わずに話して、最後に誰か当てましょう！'];
+ const second=base>=3?wolf:quiz;
+ const games=min===2?[timer]:min===3?[second]:[timer,second];
+ const speech=setup+games.map(([name,,line],i)=>(i?' 続いて':' まずは')+'「'+name+'」。'+line).join('');
+ return {groups,sizes,tables,games,speech};
+}
+const $=id=>document.getElementById(id);
+const people=$('people'),times=[...document.querySelectorAll('[data-min]')];
+let minutes=2,revision=0;
+function render(){
+ revision++;
+ const n=people.valueAsNumber;
+ const valid=Number.isInteger(n)&&n>=2&&n<=100;
+ $('warning').textContent=valid?'':'2〜100の整数を入力してください。';
+ $('result').hidden=!valid;
+ $('notice').textContent='';
+ $('minus').disabled=valid&&n===2;
+ $('plus').disabled=valid&&n===100;
+ times.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.min)===minutes)));
+ if(!valid)return;
+ const p=makePlan(n,minutes);
+ $('groups').textContent=p.groups;
+ $('devices').textContent='同時に遊ぶなら、各卓にiPhone 1台（計'+p.tables+'台）';
+ $('plan').textContent=p.games.map(g=>g[0]).join(' ＋ ');
+ $('rules').replaceChildren(...p.games.map((g,i)=>{
+ const el=document.createElement('p');
+ el.textContent=(p.games.length===1?'':(i?'続いて：':'最初に：'))+g[1];
+ return el;
+ }));
+ $('script').textContent=p.speech;
+}
+people.oninput=render;
+function change(d){people.value=Math.min(100,Math.max(2,Math.round(people.valueAsNumber||2)+d));render()}
+$('minus').onclick=()=>change(-1);
+$('plus').onclick=()=>change(1);
+times.forEach(b=>b.onclick=()=>{minutes=Number(b.dataset.min);render()});
+$('copy').onclick=async()=>{
+ const rev=revision;
+ try{
+  await navigator.clipboard.writeText($('script').textContent);
+  if(rev===revision)$('notice').textContent='コピーしました。';
+ }catch{
+  if(rev!==revision)return;
+  $('notice').textContent='台本を選択して、手動でコピーしてください。';
+  const r=document.createRange();r.selectNodeContents($('script'));
+  const s=window.getSelection();if(s){s.removeAllRanges();s.addRange(r)}
+ }
+};
+render();
+</script></body></html>
