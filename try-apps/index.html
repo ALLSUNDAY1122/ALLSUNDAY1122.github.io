@@ -20,6 +20,15 @@ p{margin:10px 0}.note{font-size:14px}.ex{border-radius:14px;background:#edf4f7;p
 #party{background:#261e3a;color:#fff8ef}#party .k{color:#ffd27b}#party .cta{background:#ffc165;color:#2d1e0c}
 #clock{display:block;text-align:center;color:#ffcd73;font:700 54px/1.7 ui-monospace,monospace;font-variant-numeric:tabular-nums}
 #stop{text-align:center;background:#48365e}footer{padding:0 8px 45px;font-size:13px}
+#party h2{margin-bottom:6px}
+#party #clock{line-height:1.4}
+#party #stop,#copyChallenge{font-size:18px;text-align:center}
+#party #stop{background:#ad3942;border-color:#f68378}
+#party #gap{color:#ffd27b;font-weight:700;text-align:center}
+#challengeBox{margin:12px 0 18px;padding:12px 14px;border:1px solid #75658a;border-radius:16px;background:#342849}
+#challengeText{white-space:pre-line;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;line-height:1.55;margin:0 0 8px}
+#copyChallenge{font-size:16px;padding:10px;background:#fff8ef;color:#261e3a;border:none}
+#copyStatus{margin:4px 0 0;color:#f2e7ff}
 </style></head>
 <body><header><small>iPhone アプリ　／　無料ミニ体験</small><h1>まずは、ここで試してみよう。</h1>
 <nav><a href="#it">ITパスポート</a><a href="#cards">英単語カード</a><a href="#party">体内時計</a></nav></header>
@@ -35,11 +44,16 @@ p{margin:10px 0}.note{font-size:14px}.ex{border-radius:14px;background:#edf4f7;p
 <button id="next">次のカードへ →</button>
 <p>アプリでは教材の文章から、自分だけの暗記カードを作れます。読み上げや苦手なカードの絞り込みにも対応。</p>
 <a class="cta" href="https://apps.apple.com/jp/app/id6795968222">撮る単語帳をApp Storeで見る ↗</a></section>
-<section id="party"><div class="k">03　／　呑み処アーケード</div><h2>7.77秒、ぴったりで止められる？</h2>
-<p>時計は3秒で消えます。友達と順番に挑戦して、誤差の小ささを競ってみてください。</p>
+<section id="party"><div class="k">03　／　呑み処アーケード</div><h2>7.77秒の挑戦状</h2>
+<p>時計が見えるのは最初の3秒だけ。体内時計で7.77秒ぴったりを狙おう！</p>
 <span id="clock" aria-hidden="true">0.00</span><button id="stop">スタート</button><p id="gap" role="status"></p>
-<p>アプリでは目標が毎回変わる「絶妙タイマー」や「ワードウルフ」など全19種類。スマホ1台で2〜4人、登録なしで遊べます。</p>
-<a class="cta" href="https://apps.apple.com/app/apple-store/id6794847479?pt=129206477&amp;ct=webtry26&amp;mt=8">呑み処アーケードをApp Storeで見る ↗</a></section>
+<div id="challengeBox" hidden>
+<p id="challengeText" class="note"></p>
+<button type="button" id="copyChallenge">挑戦状をコピー</button>
+<p class="note" id="copyStatus" role="status"></p>
+</div>
+<p>今度はスマホ1台で2〜4人対戦。目標が変わる「絶妙タイマー」や「ワードウルフ」など、全19ゲームを登録なしで遊べます。</p>
+<a id="partyStore" class="cta" href="https://apps.apple.com/app/apple-store/id6794847479?pt=129206477&amp;ct=webtry26&amp;mt=8">呑み処アーケードをApp Storeで見る ↗</a></section>
 </main><footer>アプリ開発者によるブラウザ用の簡易体験です。回答やタイムはこのページから送信されません。<br><a href="https://allsunday1122.github.io/legal/support.html">アプリのお問い合わせ</a></footer>
 <script>
 const $=id=>document.getElementById(id);
@@ -72,11 +86,37 @@ const words=[['borrow','借りる'],['lend','貸す'],['bring','持ってくる'
 let word=0,side=0;
 function flip(){$('face').innerHTML=words[word][side]+'<span>'+(word+1)+' / 5　'+(side?'英語に戻す':'タップして答えを見る')+'</span>'}
 flip();$('face').onclick=()=>{side=1-side;flip()};$('next').onclick=()=>{word=(word+1)%words.length;side=0;flip()};
-let start=null,frame;
+const inviteUrl='https://allsunday1122.github.io/try-apps/?via=777#party';
+if(new URLSearchParams(location.search).get('via')==='777'){
+ const storeLink=new URL($('partyStore').href);
+ storeLink.searchParams.set('ct','nomikai777');
+ $('partyStore').href=storeLink.href;
+ document.title='7.77秒の挑戦状｜呑み処アーケード';
+}
+let start=null,frame,round=0;
 function tick(){const sec=(performance.now()-start)/1000;$('clock').textContent=sec>=3?'?.??':sec.toFixed(2);if(sec<3)frame=requestAnimationFrame(tick)}
 $('stop').onclick=()=>{
- if(start===null){start=performance.now();$('gap').textContent='';$('stop').textContent='ストップ';tick();return}
- const sec=(performance.now()-start)/1000;cancelAnimationFrame(frame);start=null;
- $('clock').textContent=sec.toFixed(2);$('gap').textContent=sec.toFixed(2)+'秒でストップ。誤差は'+Math.abs(sec-7.77).toFixed(2)+'秒！';$('stop').textContent='もう一度遊ぶ';
+ if(start===null){
+  round++;start=performance.now();$('challengeBox').hidden=true;
+  $('gap').textContent='';$('stop').textContent='ストップ';tick();return;
+ }
+ const ticks=Math.round((performance.now()-start)/10);
+ cancelAnimationFrame(frame);start=null;
+ const time=(ticks/100).toFixed(2),diff=Math.abs(ticks-777),gap=(diff/100).toFixed(2);
+ $('clock').textContent=time;
+ $('gap').textContent=time+'秒！ '+(diff?'誤差は'+gap+'秒。':'ぴったり！');
+ $('stop').textContent='もう一度遊ぶ';
+ $('challengeText').textContent='7.77秒の挑戦状｜'+(diff?'誤差'+gap+'秒。もっと近くで止められる？':'ぴったり成功！ 同じ記録を出せる？')+'\n時計は3秒で消えるよ。ブラウザで挑戦！\n'+inviteUrl;
+ $('copyStatus').textContent='コピーしたら、友達とのトークに貼り付けよう。';
+ $('challengeBox').hidden=false;
+};
+$('copyChallenge').onclick=async()=>{
+ const current=round;
+ try{
+  await navigator.clipboard.writeText($('challengeText').textContent);
+  if(current===round)$('copyStatus').textContent='コピーしました。送信はされていません。';
+ }catch{
+  if(current===round)$('copyStatus').textContent='上の挑戦状を選択して、手動でコピーしてください。';
+ }
 };
 </script></body></html>
