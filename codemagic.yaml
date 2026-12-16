@@ -2914,10 +2914,23 @@ workflows:
           cd "$CM_BUILD_DIR/toru-tango-mobile"
           npm install --no-audit --no-fund
 
+      - name: Typecheck
+        script: |
+          cd "$CM_BUILD_DIR/toru-tango-mobile"
+          npm run typecheck
+
       - name: Generate native iOS project from Expo
         script: |
           cd "$CM_BUILD_DIR/toru-tango-mobile"
           npx expo prebuild --platform ios --non-interactive
+
+      - name: Verify iOS scene lifecycle adoption
+        script: |
+          cd "$CM_BUILD_DIR/toru-tango-mobile"
+          test -n "$(find ios -name 'SceneDelegate.swift' -print -quit)"
+          grep -rq 'UIApplicationSceneManifest' ios --include='Info.plist'
+          grep -rq 'UISceneDelegateClassName' ios --include='Info.plist'
+          echo "Scene lifecycle adoption verified"
 
       - name: Set up iOS code signing
         script: |
@@ -2934,6 +2947,22 @@ workflows:
           xcode-project build-ipa \
             --workspace "$WORKSPACE" \
             --scheme "$SCHEME"
+
+      - name: Verify signed IPA scene manifest and version
+        script: |
+          cd "$CM_BUILD_DIR/toru-tango-mobile"
+          IPA=$(find build/ios/ipa -name '*.ipa' -print -quit)
+          test -n "$IPA"
+          WORK=$(mktemp -d)
+          unzip -q "$IPA" -d "$WORK"
+          APP=$(find "$WORK/Payload" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$APP/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.2"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "23"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.allsunday1122.torutango"
+          /usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" || true
+          echo "IPA verification passed"
 
     artifacts:
       - toru-tango-mobile/build/ios/ipa/*.ipa

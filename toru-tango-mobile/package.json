@@ -1,23 +1,8 @@
 {
-  "name": "toru-tango-mobile",
-  "version": "1.0.0",
-  "private": true,
-  "main": "expo-router/entry",
-  "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
-    "lint": "expo lint",
-    "typecheck": "tsc --noEmit",
-    "doctor": "npx expo-doctor",
-    "interaction-gate": "node scripts/validate-interactive-affordances.mjs",
-    "check": "npm run interaction-gate && npm run typecheck && npm run lint && npm run doctor"
-  },
-  "engines": { "node": ">=22.13.0" },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
-    "expo": "~57.0.9",
+    "expo": "~57.0.34",
+    "expo-build-properties": "~57.0.24",
     "expo-constants": "~57.0.7",
     "expo-document-picker": "~57.0.1",
     "expo-file-system": "~57.0.1",
@@ -43,5 +28,23 @@
     "eslint": "^9.39.0",
     "eslint-config-expo": "~57.0.0",
     "typescript": "~6.0.3"
-  }
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "expo-router/entry",
+  "name": "toru-tango-mobile",
+  "private": true,
+  "scripts": {
+    "android": "expo start --android",
+    "check": "npm run interaction-gate && npm run typecheck && npm run lint && npm run doctor",
+    "doctor": "npx expo-doctor",
+    "interaction-gate": "node scripts/validate-interactive-affordances.mjs",
+    "ios": "expo start --ios",
+    "lint": "expo lint",
+    "start": "expo start",
+    "typecheck": "tsc --noEmit",
+    "web": "expo start --web"
+  },
+  "version": "1.0.0"
 }
