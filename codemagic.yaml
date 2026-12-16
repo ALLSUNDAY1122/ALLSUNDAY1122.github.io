@@ -2934,9 +2934,9 @@ workflows:
       - name: Verify iOS scene lifecycle adoption
         script: |
           cd "$CM_BUILD_DIR/toru-tango-mobile"
-          test -n "$(find ios -name 'SceneDelegate.swift' -print -quit)"
           grep -rq 'UIApplicationSceneManifest' ios --include='Info.plist'
-          grep -rq 'UISceneDelegateClassName' ios --include='Info.plist'
+          grep -rq 'EXExpoAppSceneDelegate' ios --include='Info.plist'
+          grep -rq 'ExpoReactNativeFactoryProvider' ios --include='AppDelegate.swift'
           echo "Scene lifecycle adoption verified"
 
       - name: Set up iOS code signing
