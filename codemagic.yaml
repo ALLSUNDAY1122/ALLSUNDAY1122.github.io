@@ -2919,6 +2919,13 @@ workflows:
           cd "$CM_BUILD_DIR/toru-tango-mobile"
           npm run typecheck
 
+      - name: Generate app icon
+        script: |
+          cd "$CM_BUILD_DIR/toru-tango-mobile"
+          npm install --no-save --no-audit --no-fund @resvg/resvg-js@2.6.2
+          node scripts/generate-icon.mjs
+          test -f assets/icon.png
+
       - name: Generate native iOS project from Expo
         script: |
           cd "$CM_BUILD_DIR/toru-tango-mobile"

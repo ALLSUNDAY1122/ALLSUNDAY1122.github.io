@@ -8,6 +8,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   scheme: 'torutango',
   userInterfaceStyle: 'light',
+  icon: './assets/icon.png',
+  splash: {
+    image: './assets/icon.png',
+    resizeMode: 'contain',
+    backgroundColor: '#4f46e5'
+  },
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.allsunday1122.torutango',
@@ -19,7 +25,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     }
   },
   android: {
-    package: 'com.allsunday1122.torutango'
+    package: 'com.allsunday1122.torutango',
+    adaptiveIcon: {
+      foregroundImage: './assets/icon.png',
+      backgroundColor: '#4f46e5'
+    }
   },
   plugins: [
     'expo-router',
