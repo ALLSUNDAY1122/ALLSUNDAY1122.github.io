@@ -9,11 +9,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'torutango',
   userInterfaceStyle: 'light',
   icon: './assets/icon.png',
-  splash: {
-    image: './assets/icon.png',
-    resizeMode: 'contain',
-    backgroundColor: '#4f46e5'
-  },
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.allsunday1122.torutango',
@@ -33,6 +28,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/icon.png',
+        imageWidth: 200,
+        resizeMode: 'contain',
+        backgroundColor: '#4f46e5'
+      }
+    ],
     [
       'expo-image-picker',
       {
