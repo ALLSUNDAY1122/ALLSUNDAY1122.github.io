@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: '撮る単語帳',
   slug: 'toru-tango',
-  version: '1.0.2',
+  version: '1.0.3',
   orientation: 'portrait',
   scheme: 'torutango',
   userInterfaceStyle: 'light',
@@ -12,7 +12,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.allsunday1122.torutango',
-    buildNumber: '24',
+    buildNumber: '25',
     infoPlist: {
       NSCameraUsageDescription: '教材を撮影して単語カード作成に利用します。',
       NSPhotoLibraryUsageDescription: '教材写真を選択して単語カード作成に利用します。',
@@ -59,6 +59,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     privacyPolicyUrl: 'https://allsunday1122.github.io/toru-tango/privacy-policy.html',
-    supportUrl: 'https://allsunday1122.github.io/toru-tango/'
+    supportUrl: 'https://allsunday1122.github.io/legal/support.html'
   }
 });
