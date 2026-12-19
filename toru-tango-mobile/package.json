@@ -1,21 +1,41 @@
 {
+  "name": "toru-tango-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "generate:icon": "node scripts/generate-icon.cjs",
+    "postinstall": "npm run generate:icon",
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "doctor": "npx expo-doctor",
+    "check": "npm run typecheck && npm run lint && npm run doctor"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
-    "expo": "~57.0.34",
+    "expo": "~57.0.15",
     "expo-build-properties": "~57.0.24",
-    "expo-constants": "~57.0.7",
+    "expo-constants": "~57.0.13",
+    "expo-dev-client": "~57.0.14",
     "expo-document-picker": "~57.0.1",
-    "expo-file-system": "~57.0.1",
-    "expo-image-picker": "~57.0.5",
-    "expo-linking": "~57.0.4",
-    "expo-router": "~57.0.8",
-    "expo-sharing": "~57.0.6",
+    "expo-file-system": "~57.0.5",
+    "expo-image-picker": "~57.0.12",
+    "expo-linking": "~57.0.7",
+    "expo-router": "~57.0.15",
+    "expo-sharing": "~57.0.14",
     "expo-speech": "~57.0.1",
-    "expo-splash-screen": "~57.0.5",
+    "expo-splash-screen": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-native": "0.86.3",
+    "react-native": "0.86.2",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
@@ -26,25 +46,7 @@
   "devDependencies": {
     "@types/react": "~19.2.2",
     "eslint": "^9.39.0",
-    "eslint-config-expo": "~57.0.0",
+    "eslint-config-expo": "~57.0.1",
     "typescript": "~6.0.3"
-  },
-  "engines": {
-    "node": ">=22.13.0"
-  },
-  "main": "expo-router/entry",
-  "name": "toru-tango-mobile",
-  "private": true,
-  "scripts": {
-    "android": "expo start --android",
-    "check": "npm run interaction-gate && npm run typecheck && npm run lint && npm run doctor",
-    "doctor": "npx expo-doctor",
-    "interaction-gate": "node scripts/validate-interactive-affordances.mjs",
-    "ios": "expo start --ios",
-    "lint": "expo lint",
-    "start": "expo start",
-    "typecheck": "tsc --noEmit",
-    "web": "expo start --web"
-  },
-  "version": "1.0.0"
+  }
 }

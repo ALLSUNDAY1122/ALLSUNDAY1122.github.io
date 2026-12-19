@@ -2922,8 +2922,8 @@ workflows:
       - name: Generate app icon
         script: |
           cd "$CM_BUILD_DIR/toru-tango-mobile"
-          npm install --no-save --no-audit --no-fund @resvg/resvg-js@2.6.2
           node scripts/generate-icon.mjs
+          test -f assets/icon-appstore.png
           test -f assets/icon.png
 
       - name: Generate native iOS project from Expo
@@ -2965,8 +2965,8 @@ workflows:
           APP=$(find "$WORK/Payload" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$APP"
           /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$APP/Info.plist"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.2"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "23"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.3"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "25"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.allsunday1122.torutango"
           /usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" || true
           echo "IPA verification passed"

@@ -1,77 +1,134 @@
 # 撮る単語帳 リリース状況
 
-更新日: 2026-07-26
+更新日: 2026-08-19
 
 ## 現在の段階
 
-ChatGPTによる仕様・実装段階。ClaudeによるQA開始前。
+2026-08-19承認済みのUX再設計を実装し、Internal TestFlight用ビルドを再送中。
+App Review本審査にはまだ提出しない。
 
-この文書はGitHub上の現在地を示す。TestFlight、ビルド処理、審査状態の正本はApp Store Connectとする。
+## 正本
+
+- Repository: `ALLSUNDAY1122/ALLSUNDAY1122.github.io`
+- 実装branch: `feature/on-device-ai-card-generation`
+- PR: `#4064`
+- iOS app: `toru-tango-mobile/`
+- UX仕様書: `toru-tango-mobile/UX_REDESIGN_SPEC_20260819.md`
 
 ## リリース識別情報
 
-- アプリ名: 撮る単語帳
+- App: 撮る単語帳
 - Bundle ID: `com.allsunday1122.torutango`
 - Version: `1.0.0`
-- Build: `1`
-- 対応: iPhone
-- 初期版の外観: ライトモード固定
-- プライバシーポリシー: `https://allsunday1122.github.io/toru-tango/privacy-policy.html`
-- サポートURL: `https://allsunday1122.github.io/toru-tango/`
+- 現在のbuildNumber: `8`
+- EAS project: `@allsunday1122/toru-tango`
+- EAS project ID: `96443b56-fef4-4a25-b5e9-831eaa4ec854`
+- App Store Connect App ID: `6795968222`
+- App Store version: `1.0`
+- App Store state: `PREPARE_FOR_SUBMISSION`
+- App Review: 未提出
 
-## 実装済み
+## 2026-08-19 UX再設計
 
-- Expo Routerによる4タブ
-- カードの直接追加、一括追加、編集、削除
-- 完全重複の除外
-- AsyncStorageによる端末保存
-- 全カード、苦手優先、未学習のみの学習
-- 読み上げ
-- 「覚えた」「もう一度」と学習履歴
-- 正答率、連続学習日数、苦手カード数
-- JSONバックアップと復元
-- カメラ撮影と写真選択
-- AI作問APIクライアント
-- AI接続失敗時の端末内簡易作問
-- Cloudflare Worker用AIバックエンド
-- TypeScript、ESLint、Expo Doctor用コマンド
-- GitHub Actions検査定義
+- 起動直後をフォルダ一覧へ変更
+- フォルダを2列グリッド表示
+- フォルダ名、枚数、進捗、未学習、弱点を一覧表示
+- 空フォルダの作成・永続保存
+- フォルダ検索
+- フォルダ内で表/裏を同じカード行に同時表示
+- カード検索
+- 未学習 / 苦手 / 表示中 / 非表示フィルター
+- 更新順 / 新しい順 / 弱点順 / 問題順ソート
+- カードの表示/非表示を永続化
+- 表/裏の個別読み上げ
+- 一覧から直接編集・削除
+- UIをティール系へ統一
 
-## 2026-07-26の修正
+## 読み上げ学習
 
-- モバイル側の `text` とWorker側の `source` のAPI不一致を解消
-- OpenAI Responses APIをJSON Schema出力に変更
-- OpenAIリクエストを `store: false` に変更
-- Workerに入力サイズ制限、タイムアウト、アクセス元確認を追加
-- AsyncStorageとバックアップ復元のデータ検証を強化
-- EAS設定をNotion標準手順に合わせ、`appVersionSource: local`、`credentialsSource: remote` に変更
-- ライトモード固定とステータスバー表示を明示
+- 表→裏 / 裏→表
+- 通常順 / ランダム
+- 表示中 / 全カード
+- 全カード / 弱点 / 定期確認 / 確認不要 / 未学習
+- 音声ON/OFF
+- 全文読み上げON時は表と裏を連続読み上げ
+- 読み上げ完了後の自動送り: オフ / 1秒 / 2秒 / 3秒 / 5秒
+- 既定値: 3秒
+- 手動操作・画面離脱で音声と待機タイマーを停止
+- 自動送りのみでは学習履歴を変更しない
 
-## 未完了・外部操作待ち
+## データ互換
 
-- GitHub Actionsの成功結果確認
-- WindowsまたはCIでの依存導入後の `npm run check`
-- Cloudflare Workerの公開
-- `OPENAI_API_KEY` のCloudflare Secret登録
-- `EXPO_PUBLIC_AI_API_URL` の設定
-- AI作問の実通信試験
-- 写真からのOCR。初期TestFlightでは非対象候補
-- 正式なアプリアイコンと起動画面
-- iPhone実機での主要操作確認
-- ClaudeによるUI・動作QA
-- P0・P1を0件にする修正
-- 人間によるリリース候補承認
-- EAS projectId設定
-- EAS production buildとSubmit
+- `Card.isHidden?: boolean` を後方互換で追加
+- 明示的フォルダ名を別AsyncStorageキーで保存
+- Backup version 1を維持
+- 旧Backup version 1を復元可能
+- 新バックアップでは任意の `decks` を保持
 
-## 機能凍結条件
+## OCR / 作問
 
-次の条件をすべて満たしたコミットをリリース候補として固定する。
+- Apple Vision OCR
+- 写真撮影 / 写真選択
+- OCR編集 / 再撮影
+- Foundation Modelsによる端末内作問
+- Foundation Models非対応時の端末内決定的フォールバック
+- Gemini OCR / Gemini作問は外部送信前確認を維持
+- 候補編集・選択・削除・保存
 
-1. `npm run check` が成功
-2. Workerの構文検査が成功
-3. ClaudeのP0・P1が0件
-4. iPhone実機で主要導線が完了
-5. ユーザーが明示的に承認
+## 最新自動検査
 
-現時点では機能凍結前であり、Codexへの申請引き渡し前である。
+対象HEAD: `b3d2876d8704155731d0f25ebaa60164c53a2de2`
+
+Toru Tango Mobile CI:
+- Run: `32231050357`
+- Run number: `248`
+- Result: `success`
+
+PASS:
+- dependency install
+- TypeScript
+- ESLint
+- Expo Doctor
+- Expo config
+- Web semantic generator regressions
+- Mobile OCR-aware generator regressions
+- Native OCR module / Expo autolinking
+- Expo iOS prebuild
+- Worker syntax / API tests
+
+## App Store Connect実確認
+
+2026-08-19 17:01〜17:05 JSTにRelease API Command BusからApp Store Connectを読み取り専用で確認。
+
+確認結果:
+- App ID `6795968222` = 撮る単語帳
+- Bundle ID = `com.allsunday1122.torutango`
+- Build 1〜6はすべて `VALID`
+- Build 7は未到達
+- App Store version `1.0` は `PREPARE_FOR_SUBMISSION`
+
+Build 7未到達を受け、2026-08-19 17:07 JSTにbuildNumberを`8`へ更新してEAS production workflowを再発火した。
+Build 7が遅れて到達してもBuild 8と番号衝突しない。
+
+## 次工程
+
+1. App Store ConnectでBuild 8到達をread-back
+2. Build 8のprocessingStateが`VALID`であることを確認
+3. Internal TestFlightでiPhone実機QA
+   - フォルダ作成・再起動後保持
+   - フォルダ一覧→カード一覧
+   - 表/裏の視認性と編集
+   - 表示/非表示と出題範囲
+   - 全文読み上げ→読み上げ完了→3秒→次カード
+   - 手動操作時の音声/タイマー停止
+   - OCR→作問→保存→フォルダ表示
+   - バックアップ/復元
+4. P0/P1が0件なら申請資料を最終化
+5. App Review本提出はユーザー承認後に実施
+
+## 禁止
+
+- Build 6以前を今回の最終候補として扱わない
+- TestFlight実機QA前にApp Reviewへ提出しない
+- Bundle ID / App Store Connect App IDを変更しない
+- Secret値をコード、Markdown、Issue、PRコメントへ保存しない
