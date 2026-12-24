@@ -1,0 +1,31 @@
+{
+  "dependencies": {
+    "expo": "~57.0.34",
+    "expo-build-properties": "~57.0.24",
+    "expo-modules-core": "~57.0.26",
+    "expo-status-bar": "~57.0.1",
+    "expo-video": "~57.0.5",
+    "react": "19.2.3",
+    "react-native": "0.86.2",
+    "react-native-safe-area-context": "~5.7.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "babel-preset-expo": "~57.0.17",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "node_modules/expo/AppEntry.js",
+  "name": "motion-camera",
+  "private": true,
+  "scripts": {
+    "generate:icon": "node scripts/generate-icon.cjs",
+    "ios": "expo start --ios",
+    "start": "expo start",
+    "typecheck": "tsc --noEmit",
+    "eas-build-pre-install": "node scripts/generate-icon.cjs"
+  },
+  "version": "0.1.0"
+}
