@@ -19,6 +19,8 @@ final class CameraEngine: NSObject {
     static let areaWidth = "motioncamera.area.width"
     static let areaHeight = "motioncamera.area.height"
     static let hasArea = "motioncamera.area.hasArea"
+    static let comparisonIntervalSec = "motioncamera.detection.comparisonIntervalSec"
+    static let requiredConsecutiveCount = "motioncamera.detection.requiredConsecutiveCount"
     static let monitoringActive = "motioncamera.session.active"
     static let monitoringStartedAt = "motioncamera.session.startedAt"
   }
@@ -60,6 +62,10 @@ final class CameraEngine: NSObject {
   private var savedCount = 0
   private var failedCount = 0
   private var interruptions: [String] = []
+  /// 8時間検証用統計: 録画開始回数・最終フレーム受信時刻・エラー履歴（直近10件）
+  private var recordingStartCount = 0
+  private var lastFrameAt: Date?
+  private var errorHistory: [(timestamp: Date, reason: String)] = []
   private var lastMotionEventSentUptime: TimeInterval = 0
 
   // 設置テスト（監視していないプレビュー中の検知反応）
@@ -90,6 +96,13 @@ final class CameraEngine: NSObject {
     if let storedCapacity, storedCapacity.int64Value > 0 {
       capacityLimitBytes = storedCapacity.int64Value
     }
+    if let storedInterval = defaults.object(forKey: DefaultsKey.comparisonIntervalSec) as? NSNumber {
+      detector.comparisonIntervalSec = min(max(storedInterval.doubleValue, 0), 5)
+    }
+    let storedConsecutive = defaults.integer(forKey: DefaultsKey.requiredConsecutiveCount)
+    if storedConsecutive > 0 {
+      detector.requiredConsecutiveCount = min(max(storedConsecutive, 1), 5)
+    }
     if defaults.bool(forKey: DefaultsKey.hasArea) {
       detector.area = DetectionArea(
         x: defaults.double(forKey: DefaultsKey.areaX),
@@ -106,6 +119,8 @@ final class CameraEngine: NSObject {
       var dict: [String: Any] = [
         "sensitivity": detector.sensitivity.rawValue,
         "capacityLimitBytes": Int(capacityLimitBytes),
+        "comparisonIntervalSec": detector.comparisonIntervalSec,
+        "requiredConsecutiveCount": detector.requiredConsecutiveCount,
         "hasArea": detector.area != nil
       ]
       if let area = detector.area {
@@ -252,6 +267,8 @@ final class CameraEngine: NSObject {
       self.savedCount = 0
       self.failedCount = 0
       self.interruptions = []
+      self.recordingStartCount = 0
+      self.errorHistory = []
       self.isMonitoring = true
       self.didStartMonitoringThisProcess = true
       // 異常終了検出用: 正常停止で false に戻す。kill されると true のまま残る。
@@ -279,6 +296,19 @@ final class CameraEngine: NSObject {
     captureQueue.async {
       self.detector.sensitivity = sensitivity
       self.defaults.set(sensitivity.rawValue, forKey: DefaultsKey.sensitivity)
+    }
+  }
+
+  /// 比較間隔と連続判定回数を変更し永続化する。基準フレームは取り直す。
+  func setDetectionTuning(comparisonIntervalSec: Double, requiredConsecutiveCount: Int) {
+    captureQueue.async {
+      let interval = min(max(comparisonIntervalSec, 0), 5)
+      let consecutive = min(max(requiredConsecutiveCount, 1), 5)
+      self.detector.comparisonIntervalSec = interval
+      self.detector.requiredConsecutiveCount = consecutive
+      self.detector.reset()
+      self.defaults.set(interval, forKey: DefaultsKey.comparisonIntervalSec)
+      self.defaults.set(consecutive, forKey: DefaultsKey.requiredConsecutiveCount)
     }
   }
 
@@ -346,6 +376,16 @@ final class CameraEngine: NSObject {
       "savedCount": savedCount,
       "failedCount": failedCount,
       "interruptions": interruptions,
+      "recordingStartCount": recordingStartCount,
+      "errorHistory": errorHistory.map {
+        [
+          "timestamp": Int($0.timestamp.timeIntervalSince1970 * 1000),
+          "reason": $0.reason
+        ] as [String: Any]
+      },
+      "detectionScore": detector.lastScore,
+      "comparisonIntervalSec": detector.comparisonIntervalSec,
+      "requiredConsecutiveCount": detector.requiredConsecutiveCount,
       "elapsedSec": elapsed,
       "previousAbnormalTermination": abnormal
     ]
@@ -357,6 +397,9 @@ final class CameraEngine: NSObject {
     }
     if let previousStarted {
       dict["previousStartedAt"] = Int(previousStarted.timeIntervalSince1970 * 1000)
+    }
+    if let lastFrameAt {
+      dict["lastFrameAt"] = Int(lastFrameAt.timeIntervalSince1970 * 1000)
     }
     return dict
   }
@@ -383,11 +426,21 @@ final class CameraEngine: NSObject {
     eventHandler?("onStateChanged", [
       "monitoring": isMonitoring,
       "recording": recorder.isRecording,
-      "detectionCount": detectionCount
+      "detectionCount": detectionCount,
+      "detectionScore": detector.lastScore
     ])
   }
 
+  /// エラー履歴へ追加する（直近10件）。captureQueue 上で呼ぶこと。
+  private func recordError(_ reason: String) {
+    errorHistory.append((timestamp: Date(), reason: reason))
+    if errorHistory.count > 10 {
+      errorHistory.removeFirst(errorHistory.count - 10)
+    }
+  }
+
   private func recordInterruption(_ reason: String) {
+    recordError(reason)
     let formatter = DateFormatter()
     formatter.dateFormat = "HH:mm:ss"
     let entry = "\(formatter.string(from: Date())) \(reason)"
@@ -482,8 +535,12 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate {
     from connection: AVCaptureConnection
   ) {
     guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+    lastFrameAt = Date()
     let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-    let detected = detector.process(pixelBuffer: pixelBuffer)
+    let detected = detector.process(
+      pixelBuffer: pixelBuffer,
+      uptime: ProcessInfo.processInfo.systemUptime
+    )
 
     guard isMonitoring else {
       // 設置テスト: プレビュー中の検知反応を記録する（録画はしない）。
@@ -521,6 +578,7 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate {
 
 extension CameraEngine: ClipRecorderDelegate {
   func recorderDidStartRecording() {
+    recordingStartCount += 1
     sendState()
   }
 
@@ -541,6 +599,7 @@ extension CameraEngine: ClipRecorderDelegate {
 
   func recorderDidFail(reason: String) {
     failedCount += 1
+    recordError(reason)
     store.appendLedger([
       "type": "clipFailed",
       "reason": reason

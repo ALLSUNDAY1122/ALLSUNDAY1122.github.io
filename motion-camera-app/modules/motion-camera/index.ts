@@ -31,6 +31,10 @@ export type DetectionArea = {
 export type CameraSettings = {
   sensitivity: Sensitivity;
   capacityLimitBytes: number;
+  /** フレーム差分の比較間隔（秒）。0 は毎フレーム比較。 */
+  comparisonIntervalSec: number;
+  /** しきい値超過が何回連続したら検知とするか（1〜5）。 */
+  requiredConsecutiveCount: number;
   hasArea: boolean;
   areaX?: number;
   areaY?: number;
@@ -57,6 +61,11 @@ export type StorageInfo = {
   lastDeletionAt?: number;
 };
 
+export type ErrorEntry = {
+  timestamp: number;
+  reason: string;
+};
+
 export type SessionReport = {
   monitoring: boolean;
   recording: boolean;
@@ -64,6 +73,16 @@ export type SessionReport = {
   savedCount: number;
   failedCount: number;
   interruptions: string[];
+  /** 録画開始回数（8時間検証用） */
+  recordingStartCount: number;
+  /** 最終フレーム受信時刻（epoch ms）。未受信なら undefined。 */
+  lastFrameAt?: number;
+  /** エラー履歴（直近10件） */
+  errorHistory: ErrorEntry[];
+  /** 直近の検知スコア（変化セル割合 0〜1） */
+  detectionScore: number;
+  comparisonIntervalSec: number;
+  requiredConsecutiveCount: number;
   elapsedSec: number;
   startedAt?: number;
   endedAt?: number;
@@ -75,6 +94,7 @@ export type StateEvent = {
   monitoring: boolean;
   recording: boolean;
   detectionCount: number;
+  detectionScore?: number;
 };
 
 export type MotionEvent = {
@@ -101,6 +121,7 @@ declare class MotionCameraNativeModule extends NativeModule<MotionCameraEvents> 
   startPreview(): void;
   startMonitoring(sensitivity: Sensitivity, dimScreen: boolean): void;
   setSensitivity(sensitivity: Sensitivity): void;
+  setDetectionTuning(comparisonIntervalSec: number, requiredConsecutiveCount: number): void;
   stopMonitoring(): Promise<SessionReport>;
   getReport(): SessionReport;
   getSettings(): CameraSettings;
@@ -151,6 +172,13 @@ export function startMonitoring(sensitivity: Sensitivity, dimScreen: boolean): v
 
 export function setSensitivity(sensitivity: Sensitivity): void {
   requireModule().setSensitivity(sensitivity);
+}
+
+export function setDetectionTuning(
+  comparisonIntervalSec: number,
+  requiredConsecutiveCount: number
+): void {
+  requireModule().setDetectionTuning(comparisonIntervalSec, requiredConsecutiveCount);
 }
 
 export function stopMonitoring(): Promise<SessionReport> {

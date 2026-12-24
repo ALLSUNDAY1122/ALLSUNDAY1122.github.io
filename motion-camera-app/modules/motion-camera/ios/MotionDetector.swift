@@ -55,6 +55,16 @@ final class MotionDetector {
 
   var sensitivity: Sensitivity = .medium
 
+  /// フレーム差分の比較間隔（秒）。0 は毎フレーム比較（従来動作）。
+  /// 大きくするとゆっくりした動きを捉えやすくなる代わりに反応が遅れる。
+  var comparisonIntervalSec: Double = 0
+
+  /// しきい値超過が何回連続したら検知とするか（1〜5）。既定1は従来動作。
+  var requiredConsecutiveCount: Int = 1
+
+  /// 直近の比較での変化セル割合（0〜1）。調整画面のスコア表示用。
+  private(set) var lastScore: Double = 0
+
   /// nil なら全画面が検知対象。
   var area: DetectionArea?
 
@@ -63,10 +73,15 @@ final class MotionDetector {
 
   private var previousGrid: [UInt8]?
   private var previousMean: Double = 0
+  private var lastComparisonUptime: TimeInterval = 0
+  private var consecutiveOverCount = 0
 
   func reset() {
     previousGrid = nil
     previousMean = 0
+    lastComparisonUptime = 0
+    consecutiveOverCount = 0
+    lastScore = 0
   }
 
   /// エリアに対応するグリッド範囲 (gxRange, gyRange)。全画面なら全体。
@@ -89,7 +104,8 @@ final class MotionDetector {
   }
 
   /// 検知したら true。呼び出しはキャプチャキュー上を想定。
-  func process(pixelBuffer: CVPixelBuffer) -> Bool {
+  /// uptime は単調時計（systemUptime）。比較間隔の判定に使う。
+  func process(pixelBuffer: CVPixelBuffer, uptime: TimeInterval) -> Bool {
     guard CVPixelBufferGetPlaneCount(pixelBuffer) >= 1 else { return false }
     CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
@@ -128,15 +144,29 @@ final class MotionDetector {
     let mean = Double(sum) / Double(cellCount)
     lastMeanLuminance = mean
 
+    guard let previous = previousGrid else {
+      previousGrid = grid
+      previousMean = mean
+      lastComparisonUptime = uptime
+      return false
+    }
+
+    // 比較間隔が経過していないフレームは比較しない（基準も更新しない）
+    if comparisonIntervalSec > 0,
+       uptime - lastComparisonUptime < comparisonIntervalSec {
+      return false
+    }
+
     defer {
       previousGrid = grid
       previousMean = mean
+      lastComparisonUptime = uptime
     }
-
-    guard let previous = previousGrid else { return false }
 
     // 照明変化の除外: エリア内の明るさが急変したフレームでは検知しない
     if abs(mean - previousMean) > MotionDetector.meanLuminanceExclusion {
+      consecutiveOverCount = 0
+      lastScore = 0
       return false
     }
 
@@ -151,6 +181,16 @@ final class MotionDetector {
       }
     }
     let ratio = Double(changed) / Double(cellCount)
-    return ratio >= sensitivity.ratioThreshold
+    lastScore = ratio
+    guard ratio >= sensitivity.ratioThreshold else {
+      consecutiveOverCount = 0
+      return false
+    }
+    consecutiveOverCount += 1
+    guard consecutiveOverCount >= max(1, requiredConsecutiveCount) else {
+      return false
+    }
+    consecutiveOverCount = 0
+    return true
   }
 }

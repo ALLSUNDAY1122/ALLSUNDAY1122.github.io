@@ -19,6 +19,7 @@ import {
   getSetupInfo,
   requestCameraPermission,
   setDetectionArea,
+  setDetectionTuning,
   setSensitivity,
   startMonitoring,
   startPreview,
@@ -43,6 +44,16 @@ const SENSITIVITIES: { value: Sensitivity; label: string }[] = [
   { value: 'medium', label: '中' },
   { value: 'high', label: '高' }
 ];
+
+const COMPARISON_INTERVALS: { value: number; label: string }[] = [
+  { value: 0, label: '毎フレーム' },
+  { value: 0.2, label: '0.2秒' },
+  { value: 0.5, label: '0.5秒' },
+  { value: 1, label: '1秒' },
+  { value: 2, label: '2秒' }
+];
+
+const CONSECUTIVE_COUNTS = [1, 2, 3, 4, 5];
 
 /** 映像は縦向き 9:16（720x1280）で表示される。 */
 const VIDEO_ASPECT = 9 / 16;
@@ -83,6 +94,9 @@ export function MonitorScreen({
   const [dragArea, setDragArea] = useState<DetectionArea | null>(null);
   const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(null);
   const [setupInfo, setSetupInfo] = useState<SetupInfo | null>(null);
+  const [comparisonIntervalSec, setComparisonIntervalSec] = useState(0);
+  const [requiredConsecutiveCount, setRequiredConsecutiveCount] = useState(1);
+  const [liveReport, setLiveReport] = useState<SessionReport | null>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
 
   // 初期化: 権限・保存済み設定（感度・エリア）の復元・監視中なら開始時刻の復元
@@ -91,6 +105,8 @@ export function MonitorScreen({
       setPermission(getCameraPermissionStatus());
       const settings = getSettings();
       setSensitivityState(settings.sensitivity);
+      setComparisonIntervalSec(settings.comparisonIntervalSec ?? 0);
+      setRequiredConsecutiveCount(settings.requiredConsecutiveCount ?? 1);
       if (settings.hasArea) {
         setArea({
           x: settings.areaX ?? 0,
@@ -130,6 +146,21 @@ export function MonitorScreen({
     return () => clearInterval(timer);
   }, [monitoring, permission]);
 
+  // 検証用統計（検知スコア・録画開始・保存成否・最終フレーム・エラー履歴）を1秒ごとに更新
+  useEffect(() => {
+    if (permission !== 'authorized') return;
+    const update = () => {
+      try {
+        setLiveReport(getReport());
+      } catch {
+        setLiveReport(null);
+      }
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [permission]);
+
   const handleRequestPermission = useCallback(async () => {
     const granted = await requestCameraPermission();
     setPermission(granted ? 'authorized' : getCameraPermissionStatus());
@@ -161,6 +192,19 @@ export function MonitorScreen({
       // モジュール不在時は表示だけ更新
     }
   }, []);
+
+  const handleTuning = useCallback(
+    (intervalSec: number, consecutiveCount: number) => {
+      setComparisonIntervalSec(intervalSec);
+      setRequiredConsecutiveCount(consecutiveCount);
+      try {
+        setDetectionTuning(intervalSec, consecutiveCount);
+      } catch {
+        // モジュール不在時は表示だけ更新
+      }
+    },
+    []
+  );
 
   const handleClearArea = useCallback(() => {
     setArea(null);
@@ -354,15 +398,87 @@ export function MonitorScreen({
       </View>
 
       <View style={styles.row}>
+        <Text style={styles.label}>比較間隔</Text>
+        <View style={styles.segmented}>
+          {COMPARISON_INTERVALS.map((item) => (
+            <Pressable
+              key={item.value}
+              style={[
+                styles.segment,
+                styles.segmentSmall,
+                comparisonIntervalSec === item.value && styles.segmentActive
+              ]}
+              onPress={() => handleTuning(item.value, requiredConsecutiveCount)}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  styles.segmentTextSmall,
+                  comparisonIntervalSec === item.value && styles.segmentTextActive
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.row}>
+        <Text style={styles.label}>連続判定回数</Text>
+        <View style={styles.segmented}>
+          {CONSECUTIVE_COUNTS.map((value) => (
+            <Pressable
+              key={value}
+              style={[
+                styles.segment,
+                styles.segmentSmall,
+                requiredConsecutiveCount === value && styles.segmentActive
+              ]}
+              onPress={() => handleTuning(comparisonIntervalSec, value)}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  styles.segmentTextSmall,
+                  requiredConsecutiveCount === value && styles.segmentTextActive
+                ]}
+              >
+                {value}回
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.row}>
         <Text style={styles.label}>監視中は画面を暗くする</Text>
         <Switch value={dimScreen} onValueChange={setDimScreen} disabled={monitoring} />
       </View>
 
-      <View style={styles.statsRow}>
-        <Text style={styles.stat}>検知 {detectionCount} 回</Text>
-        <Text style={styles.stat}>
+      <View style={styles.setupBox}>
+        <Text style={styles.setupTitle}>検証用統計</Text>
+        <Text style={styles.setupText}>
+          検知スコア: {((liveReport?.detectionScore ?? 0) * 100).toFixed(1)}%
+          （変化セル割合）
+        </Text>
+        <Text style={styles.setupText}>
+          検知 {liveReport?.detectionCount ?? detectionCount} 回 / 録画開始{' '}
+          {liveReport?.recordingStartCount ?? 0} 回 / 保存成功{' '}
+          {liveReport?.savedCount ?? 0} 件 / 保存失敗 {liveReport?.failedCount ?? 0} 件
+        </Text>
+        <Text style={styles.setupText}>
           最終検知 {lastDetectionAt ? formatDateTime(lastDetectionAt) : '-'}
         </Text>
+        <Text style={styles.setupText}>
+          最終フレーム受信{' '}
+          {liveReport?.lastFrameAt ? formatDateTime(liveReport.lastFrameAt) : '-'}
+        </Text>
+        {(liveReport?.errorHistory ?? []).slice(-3).map((entry, index) => (
+          <Text key={index} style={styles.errorText}>
+            {formatDateTime(entry.timestamp)} {entry.reason}
+          </Text>
+        ))}
       </View>
 
       {monitoring ? (
@@ -461,6 +577,9 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: '#0284c7' },
   segmentText: { color: '#9ca3af', fontSize: 15 },
   segmentTextActive: { color: '#fff', fontWeight: '700' },
+  segmentSmall: { paddingHorizontal: 10 },
+  segmentTextSmall: { fontSize: 13 },
+  errorText: { color: '#fbbf24', fontSize: 13, lineHeight: 19 },
   smallButton: {
     backgroundColor: '#1f2937',
     borderRadius: 8,

@@ -49,6 +49,13 @@ public final class MotionCameraModule: Module {
       CameraEngine.shared.setSensitivity(Sensitivity(rawValue: sensitivity) ?? .medium)
     }
 
+    Function("setDetectionTuning") { (comparisonIntervalSec: Double, requiredConsecutiveCount: Int) in
+      CameraEngine.shared.setDetectionTuning(
+        comparisonIntervalSec: comparisonIntervalSec,
+        requiredConsecutiveCount: requiredConsecutiveCount
+      )
+    }
+
     AsyncFunction("stopMonitoring") { (promise: Promise) in
       CameraEngine.shared.stopMonitoring { report in
         promise.resolve(report)
