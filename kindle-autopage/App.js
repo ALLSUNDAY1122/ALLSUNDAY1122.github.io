@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Button, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Slider from '@react-native-community/slider';
 import { StatusBar } from 'expo-status-bar';
@@ -68,7 +68,7 @@ export default function App() {
 
   const running = state.status === 'running';
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
       <WebView
         ref={webViewRef}
@@ -83,14 +83,20 @@ export default function App() {
         onMessage={onMessage}
       />
       <View style={styles.controls}>
-        <Button
-          title={running ? '停止' : '自動送り開始'}
-          onPress={() => { setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
-        />
-        <Button
-          title={direction === 'left' ? '左送り（縦書き）' : '右送り（横書き）'}
-          onPress={() => setDirection((d) => (d === 'left' ? 'right' : 'left'))}
-        />
+        <View style={styles.controlsRow}>
+          <Button
+            title={running ? '停止' : '自動送り開始'}
+            onPress={() => { setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
+          />
+          <Button
+            title={direction === 'left' ? '左送り（縦書き）' : '右送り（横書き）'}
+            onPress={() => setDirection((d) => (d === 'left' ? 'right' : 'left'))}
+          />
+          <Text style={styles.label}>
+            {state.interval}秒 / 残り{state.remaining}秒
+            {state.status === 'paused' ? '（一時停止中）' : ''}
+          </Text>
+        </View>
         <Slider
           style={styles.slider}
           minimumValue={0.5}
@@ -99,21 +105,18 @@ export default function App() {
           value={state.interval}
           onValueChange={(v) => setState((s) => autopage.setIntervalSeconds(s, v))}
         />
-        <Text style={styles.label}>
-          {state.interval}秒 / 残り{state.remaining}秒
-          {state.status === 'paused' ? '（一時停止中）' : ''}
-        </Text>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#fff' },
   webview: { flex: 1 },
-  controls: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 },
-  slider: { flex: 1 },
-  label: { minWidth: 120, textAlign: 'right' },
+  controls: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
+  controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  slider: { width: '100%', height: 44 },
+  label: { textAlign: 'right', fontSize: 14 },
   diagButtons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 8, gap: 4 },
   logArea: { maxHeight: 140, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#111' },
   logText: { color: '#ddd', fontSize: 11 },
