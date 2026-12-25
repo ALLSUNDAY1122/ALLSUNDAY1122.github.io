@@ -1,0 +1,66 @@
+name: Kindle AutoPage iOS TestFlight (EAS Local)
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "TestFlightへアップロードする"
+        type: boolean
+        default: false
+      profile:
+        description: "EASビルドプロファイル"
+        type: choice
+        options:
+          - production
+          - preview
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kindle-autopage-ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: kindle-autopage
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: kindle-autopage/package-lock.json
+      - name: Decode icon
+        run: base64 -D -i assets/icon.png.b64 -o assets/icon.png
+      - name: Install dependencies
+        run: npm ci || npm install
+      - name: Run unit tests
+        run: npm test
+      - name: Install EAS CLI
+        run: npm install -g eas-cli@latest
+      - name: Verify Expo account
+        run: eas whoami
+      - name: Build IPA locally
+        run: |
+          eas build --platform ios --profile "${{ inputs.profile }}" --local --non-interactive --output ./kindle-autopage.ipa
+      - name: Save IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kindle-autopage-ipa
+          path: kindle-autopage/kindle-autopage.ipa
+          retention-days: 3
+      - name: Upload to TestFlight
+        if: ${{ inputs.upload }}
+        run: |
+          eas submit --platform ios --profile production --path ./kindle-autopage.ipa --non-interactive
