@@ -1,0 +1,89 @@
+name: Screen Recorder iOS TestFlight (EAS Local)
+
+# 手動実行のみ。pushでは絶対にビルドしない（枠の浪費防止）
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "TestFlightへアップロードする（falseならIPA生成まで）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screen-recorder-ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: screen-recorder
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # EAS Local Buildはクラウド枠を消費しない。署名はEAS登録済み資格情報を取得して使う
+      EAS_NO_VCS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check environment
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Decode icon
+        run: base64 -D -i assets/icon.png.b64 -o assets/icon.png
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Install EAS CLI
+        run: npm install -g eas-cli@latest
+
+      - name: Verify Expo account
+        run: eas whoami
+
+      # 署名資格情報はEASに登録済みのものを取得する（本体＋BroadcastExtensionの2ターゲット分）。
+      # 未登録の場合、ここで対話入力が必要になり失敗する（事前にEASへ署名登録しておくこと）
+      - name: Build IPA locally (no EAS cloud quota)
+        run: |
+          eas build \
+            --platform ios \
+            --profile production \
+            --local \
+            --non-interactive \
+            --output ./screen-recorder.ipa
+
+      - name: Verify IPA contains broadcast extension
+        run: |
+          unzip -l ./screen-recorder.ipa | grep -E "PlugIns/BroadcastExtension.appex" \
+            || (echo "BroadcastExtension.appex not found in IPA" && exit 1)
+
+      - name: Save IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-recorder-ipa
+          path: screen-recorder/screen-recorder.ipa
+          retention-days: 3
+
+      - name: Upload to TestFlight
+        if: ${{ inputs.upload }}
+        run: |
+          eas submit \
+            --platform ios \
+            --profile production \
+            --path ./screen-recorder.ipa \
+            --non-interactive
