@@ -8,8 +8,6 @@ const { buildNextPageScript } = require('./src/nextPageScript');
 const {
   buildDiagnosticScript,
   buildSingleMethodScript,
-  buildPingScript,
-  buildHitTestScript,
   formatDiagnosticMessage,
   appendLog,
 } = require('./src/diagnostics');
@@ -43,27 +41,12 @@ export default function App() {
     return () => { clearInterval(timer); sub.remove(); };
   }, []);
 
-  const requestSeqRef = useRef(0);
-  const addLog = (line) => setLogs((prev) => appendLog(prev, line, 100));
-  // 成功判定の分離: INJECT_REQUESTはRN側で記録し、JS_EXECUTED／
-  // EVENT_DISPATCHEDは注入先からpostMessageで返る。PING受信時刻も記録する。
-  const inject = (action, script, requestId) => {
-    const requestedAt = Date.now();
-    addLog(`[INJECT_REQUEST] action=${action}${requestId ? ' id=' + requestId : ''} reqTs=${requestedAt}`);
+  const inject = (script) => {
     if (webViewRef.current) webViewRef.current.injectJavaScript(script);
   };
-  const injectPing = () => {
-    const id = 'ping-' + (++requestSeqRef.current);
-    inject('ping', buildPingScript(id), id);
-  };
-  const injectHitTest = () => {
-    const id = 'hittest-' + (++requestSeqRef.current);
-    inject('hittest', buildHitTestScript(id), id);
-  };
   const onMessage = (event) => {
-    const receivedAt = Date.now();
-    const line = formatDiagnosticMessage(event.nativeEvent.data, receivedAt);
-    addLog(line);
+    const line = formatDiagnosticMessage(event.nativeEvent.data);
+    setLogs((prev) => appendLog(prev, line, 50));
   };
 
   const running = state.status === 'running';
@@ -105,17 +88,15 @@ export default function App() {
         </Text>
       </View>
       <View style={styles.diagButtons}>
-        <Button title="JS疎通" onPress={injectPing} />
-        <Button title="ヒットテスト" onPress={injectHitTest} />
-        <Button title="左要素のみ" onPress={() => inject('single:left-element', buildSingleMethodScript('left-element'))} />
-        <Button title="ArrowLeftのみ" onPress={() => inject('single:arrow-left', buildSingleMethodScript('arrow-left'))} />
-        <Button title="左端のみ" onPress={() => inject('single:left-edge', buildSingleMethodScript('left-edge'))} />
-        <Button title="診断再走査" onPress={() => inject('rescan', RESCAN_SCRIPT)} />
+        <Button title="左要素のみ" onPress={() => inject(buildSingleMethodScript('left-element'))} />
+        <Button title="ArrowLeftのみ" onPress={() => inject(buildSingleMethodScript('arrow-left'))} />
+        <Button title="左端のみ" onPress={() => inject(buildSingleMethodScript('left-edge'))} />
+        <Button title="診断再走査" onPress={() => inject(RESCAN_SCRIPT)} />
         <Button title="ログ消去" onPress={() => setLogs([])} />
       </View>
       <ScrollView style={styles.logArea}>
         <Text selectable style={styles.logText}>
-          {logs.length ? logs.join('\n') : '診断ログ（手動タップでイベントが記録されます）'}
+          {logs.length ? logs.slice(-12).join('\n') : '診断ログ（手動タップでイベントが記録されます）'}
         </Text>
       </ScrollView>
     </View>

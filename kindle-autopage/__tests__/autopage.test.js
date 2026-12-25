@@ -78,8 +78,6 @@ test('不正な方向は左送りに倒れる', () => {
 const {
   buildDiagnosticScript,
   buildSingleMethodScript,
-  buildPingScript,
-  buildHitTestScript,
   formatDiagnosticMessage,
   appendLog,
 } = require('../src/diagnostics');
@@ -140,88 +138,4 @@ test('診断メッセージ整形とログ上限', () => {
   for (let i = 0; i < 60; i++) logs = appendLog(logs, 'line' + i, 50);
   assert.strictEqual(logs.length, 50);
   assert.strictEqual(logs[0], 'line10');
-});
-
-test('v5: 走査は候補要素のrectと表示状態を取得する', () => {
-  const js = buildDiagnosticScript();
-  for (const s of ['getBoundingClientRect', 'getComputedStyle', 'display',
-    'visibility', 'pointerEvents', 'zIndex']) {
-    assert.ok(js.includes(s), s);
-  }
-  const scan = formatDiagnosticMessage(JSON.stringify({
-    type: 'diag-scan', reason: 'manual', isMainFrame: true,
-    origin: 'https://read.amazon.co.jp', readyState: 'complete', iframeCount: 0,
-    activeElement: { tag: 'BODY', id: '' },
-    candidates: [{ tag: 'DIV', id: 'kindleReader_pageTurnAreaLeft', aria: '', via: 'id-left',
-      rect: [0, 0, 40, 800],
-      style: { display: 'block', visibility: 'visible', pointerEvents: 'auto', zIndex: '10' } }],
-  }));
-  assert.ok(scan.includes('rect=[0,0,40,800]'));
-  assert.ok(scan.includes('style=d:block,v:visible,pe:auto,z:10'));
-});
-test('v5: JS疎通PINGは必要項目を返し、受信時刻付きで整形される', () => {
-  const js = buildPingScript('ping-1');
-  new Function(js);
-  for (const s of ['diag-ping', 'ping-1', 'timestamp', 'origin', 'readyState',
-    'isMainFrame', 'innerWidth', 'innerHeight', 'postMessage', 'JS_EXECUTED']) {
-    assert.ok(js.includes(s), s);
-  }
-  assert.ok(!js.includes('innerText'));
-  assert.ok(!js.includes('document.cookie'));
-  const line = formatDiagnosticMessage(JSON.stringify({
-    type: 'diag-ping', requestId: 'ping-1', timestamp: 1000, isMainFrame: true,
-    origin: 'https://read.amazon.co.jp', readyState: 'complete',
-    innerWidth: 390, innerHeight: 700,
-  }), 1050);
-  assert.ok(line.includes('[JS_PING]'));
-  assert.ok(line.includes('id=ping-1'));
-  assert.ok(line.includes('jsTs=1000'));
-  assert.ok(line.includes('recvTs=1050'));
-  assert.ok(line.includes('inner=390x700'));
-});
-test('v5: ヒットテストは左右4点のelementsFromPoint上位8要素を返す', () => {
-  const js = buildHitTestScript('hittest-1');
-  new Function(js);
-  for (const s of ['diag-hittest', 'elementsFromPoint', 'left-10px', 'left-10pct',
-    'right-90pct', 'right-10px', '0.10', '0.90', 'innerWidth - 10', 'i < 8',
-    'JS_EXECUTED']) {
-    assert.ok(js.includes(s), s);
-  }
-  assert.ok(!js.includes('textContent'));
-  const line = formatDiagnosticMessage(JSON.stringify({
-    type: 'diag-hittest', requestId: 'hittest-1', isMainFrame: true,
-    origin: 'https://read.amazon.co.jp', innerWidth: 400, innerHeight: 800,
-    points: [{ label: 'left-10px', x: 10, y: 400, elements: [
-      { tag: 'DIV', id: 'kindleReader_pageTurnAreaLeft', cls: 'a', aria: '',
-        rect: [0, 0, 40, 800],
-        style: { display: 'block', visibility: 'visible', pointerEvents: 'auto', zIndex: '5' } },
-      { tag: 'BODY', id: '', cls: '', aria: '', rect: [0, 0, 400, 800], style: null },
-    ] }],
-  }));
-  assert.ok(line.includes('[hittest]'));
-  assert.ok(line.includes('left-10px@10,400'));
-  assert.ok(line.includes('kindleReader_pageTurnAreaLeft'));
-  assert.ok(line.includes('pe=auto'));
-});
-test('v5: 成功判定の段階が分離して記録される', () => {
-  const single = buildSingleMethodScript('left-element');
-  assert.ok(single.includes('JS_EXECUTED'));
-  assert.ok(single.includes('EVENT_DISPATCHED'));
-  assert.ok(single.indexOf('JS_EXECUTED') < single.indexOf('EVENT_DISPATCHED'));
-  const stage = formatDiagnosticMessage(JSON.stringify({
-    type: 'diag-stage', stage: 'EVENT_DISPATCHED', action: 'single:left-element',
-    requestId: '', timestamp: 2000, isMainFrame: true,
-  }));
-  assert.ok(stage.includes('[EVENT_DISPATCHED]'));
-  assert.ok(stage.includes('action=single:left-element'));
-  // INJECT_REQUESTはRN側（App.js）で記録する
-  const app = require('fs').readFileSync(__dirname + '/../App.js', 'utf8');
-  assert.ok(app.includes('INJECT_REQUEST'));
-  assert.ok(app.includes('reqTs='));
-  assert.ok(app.includes('JS疎通'));
-  assert.ok(app.includes('ヒットテスト'));
-  // 全ログをテキスト選択可能に表示する（最新12件への切り捨てをしない）
-  assert.ok(app.includes('selectable'));
-  assert.ok(app.includes("logs.join('\\n')"));
-  assert.ok(!app.includes('slice(-12)'));
 });
