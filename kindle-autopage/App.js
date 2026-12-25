@@ -8,6 +8,8 @@ const { buildNextPageScript } = require('./src/nextPageScript');
 const {
   buildDiagnosticScript,
   buildSingleMethodScript,
+  buildPingScript,
+  buildHitTestScript,
   formatDiagnosticMessage,
   appendLog,
 } = require('./src/diagnostics');
@@ -22,6 +24,8 @@ export default function App() {
   // 初期値は左送り（日本語縦書きの次ページ方向）
   const [direction, setDirection] = useState('left');
   const [logs, setLogs] = useState([]);
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [logOpen, setLogOpen] = useState(false);
   const stateRef = useRef(state);
   stateRef.current = state;
   const directionRef = useRef(direction);
@@ -34,19 +38,34 @@ export default function App() {
       if (result.shouldTurnPage && webViewRef.current) {
         webViewRef.current.injectJavaScript(buildNextPageScript(directionRef.current));
       }
-    }, 1000);
+    }, 500);
     const sub = AppState.addEventListener('change', (next) => {
       setState((s) => autopage.onAppStateChange(s, next, true));
     });
     return () => { clearInterval(timer); sub.remove(); };
   }, []);
 
-  const inject = (script) => {
+  const requestSeqRef = useRef(0);
+  const addLog = (line) => setLogs((prev) => appendLog(prev, line, 100));
+  // 成功判定の分離: INJECT_REQUESTはRN側で記録し、JS_EXECUTED／
+  // EVENT_DISPATCHEDは注入先からpostMessageで返る。PING受信時刻も記録する。
+  const inject = (action, script, requestId) => {
+    const requestedAt = Date.now();
+    addLog(`[INJECT_REQUEST] action=${action}${requestId ? ' id=' + requestId : ''} reqTs=${requestedAt}`);
     if (webViewRef.current) webViewRef.current.injectJavaScript(script);
   };
+  const injectPing = () => {
+    const id = 'ping-' + (++requestSeqRef.current);
+    inject('ping', buildPingScript(id), id);
+  };
+  const injectHitTest = () => {
+    const id = 'hittest-' + (++requestSeqRef.current);
+    inject('hittest', buildHitTestScript(id), id);
+  };
   const onMessage = (event) => {
-    const line = formatDiagnosticMessage(event.nativeEvent.data);
-    setLogs((prev) => appendLog(prev, line, 50));
+    const receivedAt = Date.now();
+    const line = formatDiagnosticMessage(event.nativeEvent.data, receivedAt);
+    addLog(line);
   };
 
   const running = state.status === 'running';
@@ -68,7 +87,7 @@ export default function App() {
       <View style={styles.controls}>
         <Button
           title={running ? '停止' : '自動送り開始'}
-          onPress={() => setState((s) => (running ? autopage.stop(s) : autopage.start(s)))}
+          onPress={() => { if (!running) setSettingsOpen(false); setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
         />
         <Button
           title={direction === 'left' ? '左送り（縦書き）' : '右送り（横書き）'}
@@ -76,9 +95,9 @@ export default function App() {
         />
         <Slider
           style={styles.slider}
-          minimumValue={5}
+          minimumValue={0.5}
           maximumValue={120}
-          step={1}
+          step={0.5}
           value={state.interval}
           onValueChange={(v) => setState((s) => autopage.setIntervalSeconds(s, v))}
         />
@@ -86,19 +105,27 @@ export default function App() {
           {state.interval}秒 / 残り{state.remaining}秒
           {state.status === 'paused' ? '（一時停止中）' : ''}
         </Text>
+        <Button title={settingsOpen ? '設定を閉じる' : '設定'} onPress={() => setSettingsOpen((o) => !o)} />
       </View>
+      {settingsOpen && (<>
       <View style={styles.diagButtons}>
-        <Button title="左要素のみ" onPress={() => inject(buildSingleMethodScript('left-element'))} />
-        <Button title="ArrowLeftのみ" onPress={() => inject(buildSingleMethodScript('arrow-left'))} />
-        <Button title="左端のみ" onPress={() => inject(buildSingleMethodScript('left-edge'))} />
-        <Button title="診断再走査" onPress={() => inject(RESCAN_SCRIPT)} />
+        <Button title="JS疎通" onPress={injectPing} />
+        <Button title="ヒットテスト" onPress={injectHitTest} />
+        <Button title="左要素のみ" onPress={() => inject('single:left-element', buildSingleMethodScript('left-element'))} />
+        <Button title="ArrowLeftのみ" onPress={() => inject('single:arrow-left', buildSingleMethodScript('arrow-left'))} />
+        <Button title="左端のみ" onPress={() => inject('single:left-edge', buildSingleMethodScript('left-edge'))} />
+        <Button title="診断再走査" onPress={() => inject('rescan', RESCAN_SCRIPT)} />
         <Button title="ログ消去" onPress={() => setLogs([])} />
+        <Button title={logOpen ? 'ログを隠す' : 'ログ表示'} onPress={() => setLogOpen((o) => !o)} />
       </View>
+      {logOpen && (
       <ScrollView style={styles.logArea}>
         <Text selectable style={styles.logText}>
-          {logs.length ? logs.slice(-12).join('\n') : '診断ログ（手動タップでイベントが記録されます）'}
+          {logs.length ? logs.join('\n') : '診断ログ（手動タップでイベントが記録されます）'}
         </Text>
       </ScrollView>
+      )}
+      </>)}
     </View>
   );
 }

@@ -1,10 +1,10 @@
 // 自動ページ送りの純粋ロジック（React Native非依存、単体テスト対象）
-const MIN_INTERVAL = 5;
+const MIN_INTERVAL = 0.5;
 const MAX_INTERVAL = 120;
 
 function clampInterval(seconds) {
   if (!Number.isFinite(seconds)) return 20;
-  return Math.min(MAX_INTERVAL, Math.max(MIN_INTERVAL, Math.round(seconds)));
+  return Math.min(MAX_INTERVAL, Math.max(MIN_INTERVAL, Math.round(seconds * 2) / 2));
 }
 
 // 状態機械: idle -> running <-> paused -> idle
@@ -27,10 +27,10 @@ function setIntervalSeconds(state, seconds) {
   const interval = clampInterval(seconds);
   return { ...state, interval, remaining: Math.min(state.remaining, interval) };
 }
-// 1秒進める。戻り値 {state, shouldTurnPage}
+// 0.5秒進める。戻り値 {state, shouldTurnPage}
 function tick(state) {
   if (state.status !== 'running') return { state, shouldTurnPage: false };
-  const remaining = state.remaining - 1;
+  const remaining = state.remaining - 0.5;
   if (remaining <= 0) {
     return { state: { ...state, remaining: state.interval }, shouldTurnPage: true };
   }
