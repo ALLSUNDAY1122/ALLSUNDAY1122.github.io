@@ -219,10 +219,6 @@ test('v5: 成功判定の段階が分離して記録される', () => {
   const app = require('fs').readFileSync(__dirname + '/../App.js', 'utf8');
   assert.ok(app.includes('INJECT_REQUEST'));
   assert.ok(app.includes('reqTs='));
-  assert.ok(app.includes('JS疎通'));
-  assert.ok(app.includes('ヒットテスト'));
   // 全ログをテキスト選択可能に表示する（最新12件への切り捨てをしない）
-  assert.ok(app.includes('selectable'));
-  assert.ok(app.includes("logs.join('\\n')"));
   assert.ok(!app.includes('slice(-12)'));
 });

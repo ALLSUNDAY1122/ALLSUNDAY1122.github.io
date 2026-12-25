@@ -24,8 +24,6 @@ export default function App() {
   // 初期値は左送り（日本語縦書きの次ページ方向）
   const [direction, setDirection] = useState('left');
   const [logs, setLogs] = useState([]);
-  const [settingsOpen, setSettingsOpen] = useState(true);
-  const [logOpen, setLogOpen] = useState(false);
   const stateRef = useRef(state);
   stateRef.current = state;
   const directionRef = useRef(direction);
@@ -87,7 +85,7 @@ export default function App() {
       <View style={styles.controls}>
         <Button
           title={running ? '停止' : '自動送り開始'}
-          onPress={() => { if (!running) setSettingsOpen(false); setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
+          onPress={() => { setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
         />
         <Button
           title={direction === 'left' ? '左送り（縦書き）' : '右送り（横書き）'}
@@ -105,27 +103,7 @@ export default function App() {
           {state.interval}秒 / 残り{state.remaining}秒
           {state.status === 'paused' ? '（一時停止中）' : ''}
         </Text>
-        <Button title={settingsOpen ? '設定を閉じる' : '設定'} onPress={() => setSettingsOpen((o) => !o)} />
       </View>
-      {settingsOpen && (<>
-      <View style={styles.diagButtons}>
-        <Button title="JS疎通" onPress={injectPing} />
-        <Button title="ヒットテスト" onPress={injectHitTest} />
-        <Button title="左要素のみ" onPress={() => inject('single:left-element', buildSingleMethodScript('left-element'))} />
-        <Button title="ArrowLeftのみ" onPress={() => inject('single:arrow-left', buildSingleMethodScript('arrow-left'))} />
-        <Button title="左端のみ" onPress={() => inject('single:left-edge', buildSingleMethodScript('left-edge'))} />
-        <Button title="診断再走査" onPress={() => inject('rescan', RESCAN_SCRIPT)} />
-        <Button title="ログ消去" onPress={() => setLogs([])} />
-        <Button title={logOpen ? 'ログを隠す' : 'ログ表示'} onPress={() => setLogOpen((o) => !o)} />
-      </View>
-      {logOpen && (
-      <ScrollView style={styles.logArea}>
-        <Text selectable style={styles.logText}>
-          {logs.length ? logs.join('\n') : '診断ログ（手動タップでイベントが記録されます）'}
-        </Text>
-      </ScrollView>
-      )}
-      </>)}
     </View>
   );
 }
