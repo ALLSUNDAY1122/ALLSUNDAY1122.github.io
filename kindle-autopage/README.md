@@ -17,9 +17,11 @@
 - 間隔変更時、残り時間は新しい間隔を超えない
 
 ## 次ページ操作（フォールバック順序）
-1. 要素探索: aria-label/classの「Next/次」系要素をクリック
-2. キーイベント: ArrowRight / PageDown / Space
-3. 右端クリック座標: 画面幅92%位置へポインタイベント
+- 方向切替UIあり。初期値は左送り（日本語縦書きの次ページ方向）。右送り（横書き）にも切替可
+1. ページ送りエリア要素へ pointer/touch/mouse イベント一式（左: `#kindleReader_pageTurnAreaLeft` 等 / 右: `#kindleReader_pageTurnAreaRight` 等）
+2. キーイベント: 左送り ArrowLeft / 右送り ArrowRight、共通 PageDown / Space（keydown+keyup）
+3. 画面端座標: 左送りは画面幅8%、右送りは92%位置へ pointer/touch/mouse 一式
+- 2026-12-25実機でタイマーは動くが右送り固定のため縦書き書籍でめくれないことを確認し、左送り初期値に修正（v3）
 - Cloud Readerの画面仕様依存のため、実機で効く方式の確認が必要
 
 ## 制約
@@ -54,3 +56,20 @@
 - ascAppId未置換: eas.jsonの `REPLACE_WITH_APP_STORE_CONNECT_APP_ID` を実IDに置換
 - 無料枠浪費: 手動実行のみ。失敗時はログを確認してから再実行し、連続実行しない
 - 本番公開との混同: TestFlightアップロードは本番審査提出ではない。提出は別途本人承認
+
+## 診断機能（v4）
+- 実機事実: 表紙でない本文ページ（右方向にもページがある位置）でも右方向注入が無反応だったため、方向逆だけでは説明できず、イベント未達／合成イベント不受理／iframe問題の切り分け用に診断を追加
+- 全フレーム初期注入（`injectedJavaScriptForMainFrameOnly={false}`）で、#kindleReader_pageTurnAreaLeft/Right、pageTurnを含むid/class、aria-label候補、iframe数、activeElement、origin、isMainFrameを走査しpostMessageでアプリへ送る（install時・load時・3秒後・手動再走査）
+- touch/pointer/mouse/click/keyイベントをcaptureで記録（eventType・isTrusted・key・target tag/id/class・座標・composedPath）。手動タップで実イベントが記録される
+- アプリ画面下部に診断ログ表示（最新12件、テキスト選択可、保持50件）
+- 単独検証ボタン: 左要素のみ（#kindleReader_pageTurnAreaLeft.click()）／ArrowLeftのみ（フォーカス解除後）／左端のみ（幅8%座標）。結果はログに `[single] 方式 -> 結果` で出る
+- 注意: 単独検証と再走査のinjectJavaScriptはメインフレームのみに届く。読書画面がiframe内なら初期注入の走査・イベント記録（main=false）で判明するが、単独検証は届かない
+- 書籍本文・書籍データの取得や保存はしない。DOM構造とイベント種別のみ、URLはoriginのみ
+
+## 診断追加（v5）
+- JS疎通ボタン: injectJavaScriptでJS_PING（timestamp・origin・readyState・isMainFrame・innerWidth/Height）を返し、RN側で注入要求時刻（INJECT_REQUEST reqTs）と受信時刻（recvTs）を記録。PINGが返らなければ注入／通信経路の問題
+- 走査の候補要素にrect（getBoundingClientRect）と表示状態（display・visibility・pointer-events・z-index）を追加。要素があっても非表示・pointer-events:noneなら有効対象でないと分かる
+- ヒットテストボタン: elementsFromPointで左端10px・左10%・右90%・右端-10px（y=中央）の上位8要素を取得。透明オーバーレイやiframeが上にあるか確認できる
+- 成功判定の分離: INJECT_REQUEST（RN側）／JS_EXECUTED（注入先で実行開始）／EVENT_DISPATCHED（単独検証のイベント送信後）を別ログに記録。どこで止まるかで切り分ける
+- 診断ログは保持100件を全件表示し、テキスト選択で一括コピー可能
+- 実機手順: JS疎通→診断再走査→ヒットテスト→手動タップ記録→単独検証を1つずつ。各段階ログの有無を確認する

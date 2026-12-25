@@ -35,3 +35,9 @@
 - [ ] Actions手動実行（upload=false）でIPA生成まで確認
 - [ ] artifactのIPAを確認後、upload=trueで再実行してTestFlightへ
 - [ ] ビルド番号がASC最新と重複していないか確認
+
+## 2026-12-25 追記（rakumail確認で挙がった不足のうち、こちらで埋めたもの）
+- [x] package-lock.json を生成（lockfileVersion 3）。ワークフローの `npm ci` と setup-node の npm キャッシュが使えるようになった
+- [x] アイコン素材 assets/icon.png（1024×1024）と assets/splash.png を用意し、app.json に登録
+- [ ] ascAppId（App Store Connect登録後に置換）
+- [ ] EASプロジェクトID（EASプロジェクト作成後に app.json へ）
