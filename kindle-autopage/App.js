@@ -4,6 +4,8 @@ import { WebView } from 'react-native-webview';
 import Slider from '@react-native-community/slider';
 import { StatusBar } from 'expo-status-bar';
 const autopage = require('./src/autopage');
+let KindleOcr = null;
+try { KindleOcr = require('./modules/kindle-ocr'); } catch (e) { KindleOcr = null; }
 const { buildNextPageScript } = require('./src/nextPageScript');
 const {
   buildDiagnosticScript,
@@ -26,6 +28,25 @@ export default function App() {
   // 初期値は左送り（日本語縦書きの次ページ方向）
   const [direction, setDirection] = useState('left');
   const [logs, setLogs] = useState([]);
+  const [ocrEnabled, setOcrEnabled] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrText, setOcrText] = useState('');
+  const [ocrCount, setOcrCount] = useState(0);
+  const runOcrTest = async () => {
+    if (!KindleOcr || ocrBusy) return;
+    setOcrBusy(true);
+    try {
+      const text = await KindleOcr.recognizeCurrentPage();
+      const n = ocrCount + 1;
+      await KindleOcr.appendText('--- OCR ' + n + ' ' + new Date().toISOString() + ' ---\n' + text);
+      setOcrCount(n);
+      setOcrText(text);
+    } catch (e) {
+      setOcrText('OCRエラー: ' + (e && e.message ? e.message : String(e)));
+    } finally {
+      setOcrBusy(false);
+    }
+  };
   const stateRef = useRef(state);
   stateRef.current = state;
   const directionRef = useRef(direction);
@@ -101,6 +122,18 @@ export default function App() {
             {state.status === 'paused' ? '（一時停止中）' : ''}
           </Text>
         </View>
+        <View style={styles.controlsRow}>
+          <Button
+            title={ocrEnabled ? 'OCR: ON' : 'OCR: OFF'}
+            onPress={() => setOcrEnabled((v) => !v)}
+          />
+          <Button
+            title={ocrBusy ? 'OCR中…' : 'OCRテスト'}
+            disabled={!ocrEnabled || ocrBusy || !KindleOcr}
+            onPress={runOcrTest}
+          />
+          <Text style={styles.label}>保存{ocrCount}件</Text>
+        </View>
         <Slider
           style={styles.slider}
           minimumValue={0.5}
@@ -110,6 +143,14 @@ export default function App() {
           onValueChange={(v) => setState((s) => autopage.setIntervalSeconds(s, v))}
         />
       </View>
+      {ocrText ? (
+        <View style={styles.ocrOverlay}>
+          <ScrollView style={styles.ocrScroll}>
+            <Text style={styles.ocrResult}>{ocrText}</Text>
+          </ScrollView>
+          <Button title="閉じる" onPress={() => setOcrText('')} />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -122,6 +163,9 @@ const styles = StyleSheet.create({
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
+  ocrOverlay: { position: 'absolute', left: 16, right: 16, top: 80, bottom: 160, backgroundColor: '#fff', borderWidth: 1, borderColor: '#999', borderRadius: 8, padding: 12 },
+  ocrScroll: { flex: 1 },
+  ocrResult: { fontSize: 15, lineHeight: 22 },
   diagButtons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 8, gap: 4 },
   logArea: { maxHeight: 140, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#111' },
   logText: { color: '#ddd', fontSize: 11 },
