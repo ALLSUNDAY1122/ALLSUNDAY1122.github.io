@@ -17,6 +17,8 @@ const {
 const KINDLE_URL = 'https://read.amazon.co.jp';
 const DIAGNOSTIC_SCRIPT = buildDiagnosticScript();
 const RESCAN_SCRIPT = 'window.__kindleDiagScan && window.__kindleDiagScan(); true;';
+// 本文両端の文字欠け対策: ページ全体を少し縮小して描画させる
+const ZOOM_SCRIPT = `(function(){try{var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=0.9, maximum-scale=1.0, user-scalable=no');document.documentElement.style.zoom='0.92';}catch(e){}return true;})(); true;`;
 
 export default function App() {
   const webViewRef = useRef(null);
@@ -79,7 +81,7 @@ export default function App() {
         thirdPartyCookiesEnabled
         javaScriptEnabled
         domStorageEnabled
-        injectedJavaScript={DIAGNOSTIC_SCRIPT}
+        injectedJavaScript={DIAGNOSTIC_SCRIPT + ZOOM_SCRIPT}
         injectedJavaScriptForMainFrameOnly={false}
         onMessage={onMessage}
       />
@@ -114,9 +116,9 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  webviewWrap: { flex: 1, paddingHorizontal: 14, backgroundColor: '#fff' },
+  webviewWrap: { flex: 1, paddingHorizontal: 20, backgroundColor: '#fff' },
   webview: { flex: 1 },
-  controls: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
+  controls: { paddingHorizontal: 28, paddingTop: 4, paddingBottom: 8 },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
