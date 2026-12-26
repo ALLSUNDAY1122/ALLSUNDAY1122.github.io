@@ -26,22 +26,20 @@ function withExtensionTarget(config) {
 
     const target = proj.addTarget(TARGET, 'app_extension', TARGET, BUNDLE_ID);
 
+    // Group path is TARGET, so file references must be bare filenames;
+    // prefixing them with TARGET/ doubles the path (BroadcastExtension/BroadcastExtension/...).
+    const group = proj.addPbxGroup(FILES, TARGET, TARGET);
+    const mainGroupId = proj.getFirstProject().firstProject.mainGroup;
+    proj.addToPbxGroup(group.uuid, mainGroupId);
+
     proj.addBuildPhase(
-      [`${TARGET}/SampleHandler.swift`],
+      ['SampleHandler.swift'],
       'PBXSourcesBuildPhase',
       'Sources',
       target.uuid
     );
     proj.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
     proj.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid);
-
-    const group = proj.addPbxGroup(
-      FILES.map((f) => `${TARGET}/${f}`),
-      TARGET,
-      TARGET
-    );
-    const mainGroupId = proj.getFirstProject().firstProject.mainGroup;
-    proj.addToPbxGroup(group.uuid, mainGroupId);
 
     for (const fw of ['ReplayKit.framework', 'AVFoundation.framework', 'CoreMedia.framework']) {
       proj.addFramework(fw, { target: target.uuid });
