@@ -56,8 +56,11 @@ function withExtensionTarget(config) {
         SWIFT_VERSION: '5.0',
         IPHONEOS_DEPLOYMENT_TARGET: '15.1',
         TARGETED_DEVICE_FAMILY: '"1"',
-        MARKETING_VERSION: '0.1.0',
-        CURRENT_PROJECT_VERSION: '1',
+        // Extension version/build must match the host app, otherwise
+        // App Store Connect invalidates the binary. Derive from app.json
+        // (single source) instead of hardcoding.
+        MARKETING_VERSION: cfg.version || '0.1.0',
+        CURRENT_PROJECT_VERSION: String((cfg.ios && cfg.ios.buildNumber) || '1'),
         GENERATE_INFOPLIST_FILE: 'NO',
         SKIP_INSTALL: 'YES',
       });

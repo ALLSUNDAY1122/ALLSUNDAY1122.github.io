@@ -24,3 +24,11 @@ test('extension files exist and handler uses the same app group', () => {
   assert.ok(swift.includes('group.jp.allsunday1122.screenrec'));
   assert.ok(swift.includes('RPBroadcastSampleHandler'));
 });
+
+test('extension version/build derive from app.json, not hardcoded', () => {
+  const plugin = fs.readFileSync(path.join(root, 'plugins/withBroadcastExtension.js'), 'utf8');
+  assert.ok(plugin.includes('cfg.ios && cfg.ios.buildNumber'));
+  assert.ok(plugin.includes('cfg.version'));
+  assert.ok(!/CURRENT_PROJECT_VERSION:\s*'1'/.test(plugin));
+  assert.ok(app.ios.buildNumber);
+});
