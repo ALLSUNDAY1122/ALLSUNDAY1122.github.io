@@ -24,40 +24,45 @@ public class KindleOcrModule: Module {
         let scale = image.scale
         let cropRect = CGRect(
           x: 0,
-          y: bounds.height * 0.10 * scale,
+          y: bounds.height * 0.08 * scale,
           width: bounds.width * scale,
-          height: bounds.height * 0.76 * scale
+          height: bounds.height * 0.66 * scale
         )
         guard let cg = image.cgImage?.cropping(to: cropRect) else {
           promise.reject("CROP_FAILED", "image crop failed")
           return
         }
-        let request = VNRecognizeTextRequest { req, error in
-          if let error = error {
-            promise.reject("OCR_FAILED", error.localizedDescription)
-            return
-          }
-          let observations = (req.results as? [VNRecognizedTextObservation]) ?? []
-          // 縦書き想定: 列を右から左へ、列内は上から下へ
-          let sorted = observations.sorted { a, b in
-            let ax = a.boundingBox.midX
-            let bx = b.boundingBox.midX
-            if abs(ax - bx) > 0.03 { return ax > bx }
-            return a.boundingBox.midY > b.boundingBox.midY
-          }
-          let lines = sorted.compactMap { $0.topCandidates(1).first?.string }
-          promise.resolve(lines.joined(separator: "\n"))
-        }
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["ja-JP", "en-US"]
-        request.usesLanguageCorrection = true
-        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        // 縦書き本文はそのままでは認識されないため、向きを変えて複数回試し
+        // 最も長く読めた結果を採用する
         DispatchQueue.global(qos: .userInitiated).async {
-          do {
-            try handler.perform([request])
-          } catch {
-            promise.reject("OCR_FAILED", error.localizedDescription)
+          var best = ""
+          for orientation in [CGImagePropertyOrientation.right, .left, .up] {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.recognitionLanguages = ["ja-JP", "en-US"]
+            request.usesLanguageCorrection = true
+            let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation, options: [:])
+            do {
+              try handler.perform([request])
+            } catch {
+              continue
+            }
+            let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
+            let sorted = observations.sorted { a, b in
+              if orientation == .up {
+                let ax = a.boundingBox.midX
+                let bx = b.boundingBox.midX
+                if abs(ax - bx) > 0.03 { return ax > bx }
+                return a.boundingBox.midY > b.boundingBox.midY
+              }
+              // 回転後は横書きとして上から下へ
+              return a.boundingBox.midY > b.boundingBox.midY
+            }
+            let text = sorted.compactMap { $0.topCandidates(1).first?.string }
+              .joined(separator: "\n")
+            if text.count > best.count { best = text }
           }
+          promise.resolve(best)
         }
       }
     }
