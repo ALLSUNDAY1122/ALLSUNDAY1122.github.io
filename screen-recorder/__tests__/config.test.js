@@ -32,3 +32,12 @@ test('extension version/build derive from app.json, not hardcoded', () => {
   assert.ok(!/CURRENT_PROJECT_VERSION:\s*'1'/.test(plugin));
   assert.ok(app.ios.buildNumber);
 });
+
+test('extension declares icon and package type (ASC silent invalidation guard)', () => {
+  const plist = fs.readFileSync(path.join(root, 'broadcast-extension/Info.plist'), 'utf8');
+  assert.ok(plist.includes('CFBundleIconName'));
+  assert.ok(plist.includes('<string>XPC!</string>'));
+  const plugin = fs.readFileSync(path.join(root, 'plugins/withBroadcastExtension.js'), 'utf8');
+  assert.ok(plugin.includes('AppIcon60x60@2x.png'));
+  assert.ok(plugin.includes('PRODUCT_MODULE_NAME'));
+});
