@@ -70,6 +70,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
+      <View style={styles.webviewWrap}>
       <WebView
         ref={webViewRef}
         source={{ uri: KINDLE_URL }}
@@ -82,6 +83,7 @@ export default function App() {
         injectedJavaScriptForMainFrameOnly={false}
         onMessage={onMessage}
       />
+      </View>
       <View style={styles.controls}>
         <View style={styles.controlsRow}>
           <Button
@@ -112,6 +114,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
+  webviewWrap: { flex: 1, paddingHorizontal: 14, backgroundColor: '#fff' },
   webview: { flex: 1 },
   controls: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
