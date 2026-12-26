@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Button, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Button, SafeAreaView, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Slider from '@react-native-community/slider';
 import { StatusBar } from 'expo-status-bar';
 const autopage = require('./src/autopage');
+const ocrAutoSave = require('./src/ocrAutoSave');
 let KindleOcr = null;
 try { KindleOcr = require('./modules/kindle-ocr'); } catch (e) { KindleOcr = null; }
 const { buildNextPageScript } = require('./src/nextPageScript');
@@ -28,23 +29,88 @@ export default function App() {
   // 初期値は左送り（日本語縦書きの次ページ方向）
   const [direction, setDirection] = useState('left');
   const [logs, setLogs] = useState([]);
+  // OCRは既定オフ。オンのときだけ、ページ送り後に自動で撮影・保存する。
   const [ocrEnabled, setOcrEnabled] = useState(false);
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrText, setOcrText] = useState('');
   const [ocrCount, setOcrCount] = useState(0);
-  const runOcrTest = async () => {
-    if (!KindleOcr || ocrBusy) return;
+  const [ocrDelay, setOcrDelay] = useState(ocrAutoSave.DEFAULT_DELAY_SECONDS);
+  const [ocrStatus, setOcrStatus] = useState('');
+  const [ocrFilePath, setOcrFilePath] = useState('');
+  const ocrEnabledRef = useRef(false);
+  ocrEnabledRef.current = ocrEnabled;
+  const ocrDelayRef = useRef(ocrDelay);
+  ocrDelayRef.current = ocrDelay;
+  const ocrBusyRef = useRef(false);
+  const ocrCountRef = useRef(0);
+  const lastOcrTextRef = useRef('');
+  const ocrTimerRef = useRef(null);
+
+  // 現在ページをOCRし、重複でなければテキストファイルへ追記保存する。
+  // showResult=true（手動テスト）のときだけ結果を画面に出す。自動実行時は
+  // 次の撮影に写り込まないようオーバーレイを出さない。
+  const captureAndSaveOcr = async (showResult) => {
+    if (!KindleOcr || ocrBusyRef.current) return;
+    ocrBusyRef.current = true;
     setOcrBusy(true);
     try {
       const text = await KindleOcr.recognizeCurrentPage();
-      const n = ocrCount + 1;
-      await KindleOcr.appendText('--- OCR ' + n + ' ' + new Date().toISOString() + ' ---\n' + text);
+      const decision = ocrAutoSave.shouldSave(text, lastOcrTextRef.current);
+      if (!decision.save) {
+        setOcrStatus(decision.reason === 'empty' ? 'OCR: 空のため未保存' : 'OCR: 同じページのため未保存');
+        if (showResult) setOcrText(text || '（テキストが検出されませんでした）');
+        return;
+      }
+      const n = ocrCountRef.current + 1;
+      const entry = ocrAutoSave.formatEntry(n, new Date().toISOString(), text);
+      const path = await KindleOcr.appendText(entry);
+      ocrCountRef.current = n;
+      lastOcrTextRef.current = text;
       setOcrCount(n);
-      setOcrText(text);
+      if (path) setOcrFilePath(path);
+      setOcrStatus('OCR: 保存しました（' + n + '件目）');
+      if (showResult) setOcrText(text);
     } catch (e) {
-      setOcrText('OCRエラー: ' + (e && e.message ? e.message : String(e)));
+      const message = 'OCRエラー: ' + (e && e.message ? e.message : String(e));
+      setOcrStatus(message);
+      if (showResult) setOcrText(message);
     } finally {
+      ocrBusyRef.current = false;
       setOcrBusy(false);
+    }
+  };
+  const runOcrTest = () => captureAndSaveOcr(true);
+
+  // ページ送りの後、画面が落ち着くまで待ってから撮影する。
+  const scheduleOcrAfterTurn = () => {
+    if (!ocrEnabledRef.current || !KindleOcr) return;
+    if (ocrTimerRef.current) clearTimeout(ocrTimerRef.current);
+    ocrTimerRef.current = setTimeout(() => {
+      ocrTimerRef.current = null;
+      if (ocrEnabledRef.current) captureAndSaveOcr(false);
+    }, ocrAutoSave.clampDelaySeconds(ocrDelayRef.current) * 1000);
+  };
+
+  const toggleOcr = () => {
+    setOcrEnabled((v) => {
+      if (v && ocrTimerRef.current) {
+        clearTimeout(ocrTimerRef.current);
+        ocrTimerRef.current = null;
+      }
+      return !v;
+    });
+  };
+
+  // 保存したテキストファイルを共有シートで取り出す。
+  const shareOcrFile = async () => {
+    try {
+      if (ocrFilePath) {
+        await Share.share({ url: 'file://' + ocrFilePath });
+      } else if (lastOcrTextRef.current) {
+        await Share.share({ message: lastOcrTextRef.current });
+      }
+    } catch (e) {
+      setOcrStatus('共有エラー: ' + (e && e.message ? e.message : String(e)));
     }
   };
   const stateRef = useRef(state);
@@ -58,12 +124,13 @@ export default function App() {
       setState(result.state);
       if (result.shouldTurnPage && webViewRef.current) {
         webViewRef.current.injectJavaScript(buildNextPageScript(directionRef.current));
+        scheduleOcrAfterTurn();
       }
     }, 500);
     const sub = AppState.addEventListener('change', (next) => {
       setState((s) => autopage.onAppStateChange(s, next, true));
     });
-    return () => { clearInterval(timer); sub.remove(); };
+    return () => { clearInterval(timer); sub.remove(); if (ocrTimerRef.current) clearTimeout(ocrTimerRef.current); };
   }, []);
 
   const requestSeqRef = useRef(0);
@@ -125,7 +192,7 @@ export default function App() {
         <View style={styles.controlsRow}>
           <Button
             title={ocrEnabled ? 'OCR: ON' : 'OCR: OFF'}
-            onPress={() => setOcrEnabled((v) => !v)}
+            onPress={toggleOcr}
           />
           <Button
             title={ocrBusy ? 'OCR中…' : 'OCRテスト'}
@@ -134,6 +201,25 @@ export default function App() {
           />
           <Text style={styles.label}>保存{ocrCount}件</Text>
         </View>
+        <View style={styles.controlsRow}>
+          <Text style={styles.label}>OCR待ち{ocrDelay}秒</Text>
+          <Button
+            title="−"
+            disabled={ocrDelay <= ocrAutoSave.MIN_DELAY_SECONDS}
+            onPress={() => setOcrDelay((v) => ocrAutoSave.clampDelaySeconds(v - 0.5))}
+          />
+          <Button
+            title="＋"
+            disabled={ocrDelay >= ocrAutoSave.MAX_DELAY_SECONDS}
+            onPress={() => setOcrDelay((v) => ocrAutoSave.clampDelaySeconds(v + 0.5))}
+          />
+          <Button
+            title="OCRファイルを共有"
+            disabled={!ocrFilePath && !ocrCount}
+            onPress={shareOcrFile}
+          />
+        </View>
+        {ocrStatus ? <Text style={styles.ocrStatus}>{ocrStatus}</Text> : null}
         <Slider
           style={styles.slider}
           minimumValue={0.5}
@@ -163,6 +249,7 @@ const styles = StyleSheet.create({
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
+  ocrStatus: { fontSize: 12, color: '#555', paddingVertical: 2 },
   ocrOverlay: { position: 'absolute', left: 16, right: 16, top: 80, bottom: 160, backgroundColor: '#fff', borderWidth: 1, borderColor: '#999', borderRadius: 8, padding: 12 },
   ocrScroll: { flex: 1 },
   ocrResult: { fontSize: 15, lineHeight: 22 },
