@@ -41,11 +41,12 @@ test('間隔変更で残り時間が間隔を超えない', () => {
   assert.strictEqual(s.interval, 10);
   assert.ok(s.remaining <= 10);
 });
-test('次ページJSに3方式のフォールバックが含まれる', () => {
+test('次ページJSはエリアクリックと矢印キーのみ（画面端タップなし）', () => {
   const js = buildNextPageScript('right');
   assert.ok(js.includes('querySelector'));
   assert.ok(js.includes('ArrowRight'));
-  assert.ok(js.includes('elementFromPoint'));
+  assert.ok(!js.includes('elementFromPoint'));
+  assert.ok(!js.includes('PageDown'));
   assert.ok(js.trim().endsWith('true;'));
 });
 test('初期値は左送り（日本語縦書き）で左エリア・ArrowLeft・左端座標', () => {
