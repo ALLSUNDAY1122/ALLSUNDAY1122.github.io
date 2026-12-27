@@ -92,7 +92,10 @@ export default function App() {
       setOcrBusy(false);
     }
   };
-  const runOcrTest = () => captureAndSaveOcr(true);
+  const runOcrTest = () => {
+    setControlsVisible(false);
+    setTimeout(() => { captureAndSaveOcr(true); setControlsVisible(true); }, 600);
+  };
 
   // ページ送りの後、画面が落ち着くまで待ってから撮影する。
   const scheduleOcrAfterTurn = () => {
@@ -241,7 +244,7 @@ export default function App() {
         {ocrStatus ? <Text style={styles.ocrStatus}>{ocrStatus}</Text> : null}
         <Slider
           style={styles.slider}
-          minimumValue={0.5}
+          minimumValue={ocrEnabled ? ocrDelay + 3 : 0.5}
           maximumValue={120}
           step={0.5}
           value={state.interval}
