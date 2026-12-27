@@ -18,7 +18,7 @@ const KINDLE_URL = 'https://read.amazon.co.jp';
 const DIAGNOSTIC_SCRIPT = buildDiagnosticScript();
 const RESCAN_SCRIPT = 'window.__kindleDiagScan && window.__kindleDiagScan(); true;';
 // 本文両端の文字欠け対策: ページ全体を少し縮小して描画させる
-const ZOOM_SCRIPT = `(function(){try{var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');document.documentElement.style.zoom='1';var st=document.createElement('style');st.textContent='html,body{margin:0!important;padding:0!important;width:100%!important;}[id*="pageTurn" i],[class*="pageTurn" i]{opacity:0!important;width:24px!important;min-width:24px!important;}';document.head.appendChild(st);}catch(e){}return true;})(); true;`;
+const ZOOM_SCRIPT = `(function(){try{var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');document.documentElement.style.zoom='1';var st=document.createElement('style');st.textContent='html,body{margin:0!important;padding:0!important;width:100%!important;}[id*="pageTurn" i],[class*="pageTurn" i]{display:none!important;opacity:0!important;width:0!important;min-width:0!important;pointer-events:none!important;}';document.head.appendChild(st);}catch(e){}return true;})(); true;`;
 
 export default function App() {
   const webViewRef = useRef(null);
