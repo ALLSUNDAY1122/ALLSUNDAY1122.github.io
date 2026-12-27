@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Button, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Slider from '@react-native-community/slider';
 import { StatusBar } from 'expo-status-bar';
@@ -26,6 +26,13 @@ export default function App() {
   // 初期値は左送り（日本語縦書きの次ページ方向）
   const [direction, setDirection] = useState('left');
   const [logs, setLogs] = useState([]);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideTimerRef = useRef(null);
+  const scheduleHide = () => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => setControlsVisible(false), 5000);
+  };
+  const showControls = () => { setControlsVisible(true); scheduleHide(); };
   const stateRef = useRef(state);
   stateRef.current = state;
   const directionRef = useRef(direction);
@@ -86,11 +93,21 @@ export default function App() {
         onMessage={onMessage}
       />
       </View>
+      {controlsVisible ? (
       <View style={styles.controls}>
         <View style={styles.controlsRow}>
           <Button
             title={running ? '停止' : '自動送り開始'}
-            onPress={() => { setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
+            onPress={() => {
+              if (running) {
+                setState((s) => autopage.stop(s));
+                if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+                setControlsVisible(true);
+              } else {
+                setState((s) => autopage.start(s));
+                setControlsVisible(false);
+              }
+            }}
           />
           <Button
             title={direction === 'left' ? '左送り（縦書き）' : '右送り（横書き）'}
@@ -110,6 +127,9 @@ export default function App() {
           onValueChange={(v) => setState((s) => autopage.setIntervalSeconds(s, v))}
         />
       </View>
+      ) : (
+        <Pressable style={styles.bottomTap} onPress={showControls} />
+      )}
     </SafeAreaView>
   );
 }
@@ -122,6 +142,7 @@ const styles = StyleSheet.create({
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
+  bottomTap: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 60 },
   diagButtons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 8, gap: 4 },
   logArea: { maxHeight: 140, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#111' },
   logText: { color: '#ddd', fontSize: 11 },
