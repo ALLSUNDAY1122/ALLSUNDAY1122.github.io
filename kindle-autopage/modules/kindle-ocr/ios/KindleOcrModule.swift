@@ -20,13 +20,13 @@ public class KindleOcrModule: Module {
         let image = renderer.image { _ in
           window.drawHierarchy(in: bounds, afterScreenUpdates: false)
         }
-        // 本文領域だけ切り取る（上部ヘッダーと下部操作部を除く）
+        // 本文領域だけ切り取る（開始後は操作部が隠れるため画面のほぼ全体が本文）
         let scale = image.scale
         let cropRect = CGRect(
           x: 0,
-          y: bounds.height * 0.08 * scale,
+          y: bounds.height * 0.06 * scale,
           width: bounds.width * scale,
-          height: bounds.height * 0.66 * scale
+          height: bounds.height * 0.88 * scale
         )
         guard let cg = image.cgImage?.cropping(to: cropRect) else {
           promise.reject("CROP_FAILED", "image crop failed")

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Button, SafeAreaView, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AppState, Button, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Slider from '@react-native-community/slider';
 import { StatusBar } from 'expo-status-bar';
@@ -45,6 +45,19 @@ export default function App() {
   const ocrCountRef = useRef(0);
   const lastOcrTextRef = useRef('');
   const ocrTimerRef = useRef(null);
+  // 開始したら設定UIを隠す。下端タップで一時表示し、5秒で自動で隠れる。
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const controlsVisibleRef = useRef(true);
+  controlsVisibleRef.current = controlsVisible;
+  const hideTimerRef = useRef(null);
+  const showControlsTemporarily = () => {
+    setControlsVisible(true);
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      hideTimerRef.current = null;
+      if (stateRef.current.status === 'running') setControlsVisible(false);
+    }, 5000);
+  };
 
   // 現在ページをOCRし、重複でなければテキストファイルへ追記保存する。
   // showResult=true（手動テスト）のときだけ結果を画面に出す。自動実行時は
@@ -87,7 +100,9 @@ export default function App() {
     if (ocrTimerRef.current) clearTimeout(ocrTimerRef.current);
     ocrTimerRef.current = setTimeout(() => {
       ocrTimerRef.current = null;
-      if (ocrEnabledRef.current) captureAndSaveOcr(false);
+      if (!ocrEnabledRef.current) return;
+      if (controlsVisibleRef.current) { scheduleOcrAfterTurn(); return; }
+      captureAndSaveOcr(false);
     }, ocrAutoSave.clampDelaySeconds(ocrDelayRef.current) * 1000);
   };
 
@@ -130,7 +145,7 @@ export default function App() {
     const sub = AppState.addEventListener('change', (next) => {
       setState((s) => autopage.onAppStateChange(s, next, true));
     });
-    return () => { clearInterval(timer); sub.remove(); if (ocrTimerRef.current) clearTimeout(ocrTimerRef.current); };
+    return () => { clearInterval(timer); sub.remove(); if (ocrTimerRef.current) clearTimeout(ocrTimerRef.current); if (hideTimerRef.current) clearTimeout(hideTimerRef.current); };
   }, []);
 
   const requestSeqRef = useRef(0);
@@ -159,7 +174,7 @@ export default function App() {
   const running = state.status === 'running';
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar style="auto" />
+      <StatusBar style="auto" hidden={!controlsVisible} />
       <View style={styles.webviewWrap}>
       <WebView
         ref={webViewRef}
@@ -174,11 +189,15 @@ export default function App() {
         onMessage={onMessage}
       />
       </View>
+      {controlsVisible ? (
       <View style={styles.controls}>
         <View style={styles.controlsRow}>
           <Button
             title={running ? '停止' : '自動送り開始'}
-            onPress={() => { setState((s) => (running ? autopage.stop(s) : autopage.start(s))); }}
+            onPress={() => {
+              if (running) { setState((s) => autopage.stop(s)); setControlsVisible(true); }
+              else { setState((s) => autopage.start(s)); setControlsVisible(false); }
+            }}
           />
           <Button
             title={direction === 'left' ? '左送り（縦書き）' : '右送り（横書き）'}
@@ -229,6 +248,9 @@ export default function App() {
           onValueChange={(v) => setState((s) => autopage.setIntervalSeconds(s, v))}
         />
       </View>
+      ) : (
+        <Pressable style={styles.tapStrip} onPress={showControlsTemporarily} />
+      )}
       {ocrText ? (
         <View style={styles.ocrOverlay}>
           <ScrollView style={styles.ocrScroll}>
@@ -246,6 +268,7 @@ const styles = StyleSheet.create({
   webviewWrap: { flex: 1, paddingHorizontal: 0, backgroundColor: '#fff' },
   webview: { flex: 1 },
   controls: { paddingHorizontal: 28, paddingTop: 4, paddingBottom: 8 },
+  tapStrip: { height: 28, backgroundColor: 'transparent' },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
