@@ -1,0 +1,67 @@
+name: epub-reader iOS TestFlight
+# bundle ID: jp.morita.epubreader / ASC app ID: 6852757348 (also in epub-reader/app.json and epub-reader/eas.json)
+# Adapted from kindle-autopage-ios-testflight.yml; reuses existing EXPO_TOKEN / ASC_* secrets.
+# epub-reader has no package-lock.json, so npm cache is omitted and tests run via `npm test` (node --test).
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Upload to TestFlight after build'
+        required: true
+        type: boolean
+        default: false
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      BUNDLE_ID: jp.morita.epubreader
+      ASC_APP_ID: '6852757348'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Decode icon
+        run: base64 -d -i epub-reader/assets/icon.png.b64 -o epub-reader/assets/icon.png && ls -l epub-reader/assets/icon.png
+      - name: Install deps
+        working-directory: epub-reader
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Test
+        working-directory: epub-reader
+        run: npm test
+      - name: Install EAS CLI
+        run: npm install -g eas-cli@latest
+      - name: EAS build iOS (local)
+        working-directory: epub-reader
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: '1'
+          CI: '1'
+          EXPO_APPLE_ID: ${{ secrets.EXPO_APPLE_ID }}
+          EXPO_APPLE_PASSWORD: ${{ secrets.EXPO_APPLE_PASSWORD }}
+          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-key.p8
+          EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          printf '%s' "${{ secrets.ASC_PRIVATE_KEY }}" > "$EXPO_ASC_API_KEY_PATH"
+          eas build --platform ios --profile production --local --non-interactive --output "$PWD/build.ipa"
+          ls -lh build.ipa
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: epub-reader-ipa
+          path: epub-reader/build.ipa
+      - name: Submit to TestFlight
+        if: ${{ inputs.upload }}
+        working-directory: epub-reader
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: '1'
+          CI: '1'
+          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-key.p8
+          EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          printf '%s' "${{ secrets.ASC_PRIVATE_KEY }}" > "$EXPO_ASC_API_KEY_PATH"
+          eas submit --platform ios --profile production --path "$PWD/build.ipa" --non-interactive
