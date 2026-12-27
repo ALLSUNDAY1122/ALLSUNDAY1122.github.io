@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   webviewWrap: { flex: 1, paddingHorizontal: 0, backgroundColor: '#fff' },
   webview: { flex: 1 },
-  controls: { paddingHorizontal: 28, paddingTop: 4, paddingBottom: 8 },
+  controls: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 28, paddingTop: 4, paddingBottom: 8, backgroundColor: '#fff' },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
