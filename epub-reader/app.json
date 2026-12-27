@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "EPUBリーダー",
+    "slug": "epub-reader",
+    "version": "0.1.0",
+    "orientation": "default",
+    "scheme": "epubreader",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "jp.morita.epubreader",
+      "buildNumber": "1",
+      "infoPlist": {
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "EPUB",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.idpf.epub-container"
+            ]
+          }
+        ]
+      },
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "plugins": [],
+    "icon": "./assets/icon.png",
+    "owner": "allsunday1122",
+    "updates": {
+      "enabled": false
+    }
+  }
+}

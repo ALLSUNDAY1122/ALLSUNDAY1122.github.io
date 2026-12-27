@@ -1,0 +1,233 @@
+// EPUB parsing core (pure JS, no network). Files come from the unzipped EPUB
+// as a map of path -> string (text) or Uint8Array (binary).
+'use strict';
+
+function decodeEntities(s) {
+  return String(s == null ? '' : s)
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+}
+
+function attr(tag, name) {
+  const m = tag.match(new RegExp(name + '\\s*=\\s*"([^"]*)"')) ||
+            tag.match(new RegExp(name + "\\s*=\\s*'([^']*)'"));
+  return m ? decodeEntities(m[1]) : null;
+}
+
+function dirOf(path) {
+  const i = path.lastIndexOf('/');
+  return i < 0 ? '' : path.slice(0, i + 1);
+}
+
+function resolvePath(baseDir, href) {
+  const clean = decodeURIComponent(String(href).split('#')[0]);
+  const parts = (baseDir + clean).split('/');
+  const out = [];
+  for (const p of parts) {
+    if (p === '' || p === '.') continue;
+    if (p === '..') out.pop(); else out.push(p);
+  }
+  return out.join('/');
+}
+
+function parseContainer(xml) {
+  const m = String(xml).match(/<rootfile[^>]*full-path\s*=\s*"([^"]+)"/);
+  if (!m) throw new Error('EPUB container.xml: rootfile not found');
+  return m[1];
+}
+
+function parseOpf(xml, opfPath) {
+  const base = dirOf(opfPath);
+  const title = decodeEntities((String(xml).match(/<dc:title[^>]*>([^<]*)<\/dc:title>/) || [])[1] || '無題');
+  const creator = decodeEntities((String(xml).match(/<dc:creator[^>]*>([^<]*)<\/dc:creator>/) || [])[1] || '');
+  const language = (String(xml).match(/<dc:language[^>]*>([^<]*)<\/dc:language>/) || [])[1] || '';
+  // Japanese EPUBs declare vertical writing in several ways:
+  // <meta name="primary-writing-mode" content="vertical-rl"/> (calibre/Kindle
+  // conversions) or <meta property="ebpaj:primary-writing-mode">vertical-rl</meta>.
+  let primaryWritingMode = '';
+  for (const m of String(xml).matchAll(/<meta\s[^>]*(?:\/>|>([\s\S]*?)<\/meta>)/g)) {
+    const name = attr(m[0], 'name') || attr(m[0], 'property') || '';
+    if (/primary-writing-mode$/.test(name)) {
+      primaryWritingMode = attr(m[0], 'content') || (m[1] || '').trim();
+      break;
+    }
+  }
+  const manifest = {};
+  for (const m of String(xml).matchAll(/<item\s[^>]*>/g)) {
+    const id = attr(m[0], 'id'), href = attr(m[0], 'href');
+    if (id && href) manifest[id] = {
+      id, href, path: resolvePath(base, href),
+      mediaType: attr(m[0], 'media-type') || '',
+      properties: attr(m[0], 'properties') || '',
+    };
+  }
+  const spineTag = (String(xml).match(/<spine[^>]*>/) || [''])[0];
+  const pageProgression = attr(spineTag, 'page-progression-direction') || 'default';
+  const spine = [];
+  for (const m of String(xml).matchAll(/<itemref\s[^>]*>/g)) {
+    const idref = attr(m[0], 'idref');
+    if (idref && manifest[idref]) spine.push({ ...manifest[idref], linear: attr(m[0], 'linear') !== 'no' });
+  }
+  let cover = null;
+  const coverMeta = String(xml).match(/<meta[^>]*name\s*=\s*"cover"[^>]*>/);
+  if (coverMeta) { const cid = attr(coverMeta[0], 'content'); if (cid && manifest[cid]) cover = manifest[cid].path; }
+  if (!cover) {
+    const c = Object.values(manifest).find((i) => /(^|\s)cover-image(\s|$)/.test(i.properties));
+    if (c) cover = c.path;
+  }
+  const nav = Object.values(manifest).find((i) => /(^|\s)nav(\s|$)/.test(i.properties));
+  const ncx = Object.values(manifest).find((i) => i.mediaType === 'application/x-dtbncx+xml');
+  return { title, creator, language, primaryWritingMode, manifest, spine, pageProgression, cover,
+           navPath: nav ? nav.path : null, ncxPath: ncx ? ncx.path : null, baseDir: base };
+}
+
+function parseNavToc(xhtml, navPath) {
+  const base = dirOf(navPath);
+  const toc = [];
+  const navMatch = String(xhtml).match(/<nav[^>]*epub:type\s*=\s*"toc"[^>]*>([\s\S]*?)<\/nav>/);
+  const body = navMatch ? navMatch[1] : String(xhtml);
+  for (const m of body.matchAll(/<a\s[^>]*href\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const label = decodeEntities(m[2].replace(/<[^>]+>/g, '')).trim();
+    if (label) toc.push({ label, path: resolvePath(base, m[1]), fragment: (m[1].split('#')[1] || '') });
+  }
+  return toc;
+}
+
+function parseNcxToc(xml, ncxPath) {
+  const base = dirOf(ncxPath);
+  const toc = [];
+  for (const m of String(xml).matchAll(/<navPoint[\s\S]*?<text>([^<]*)<\/text>[\s\S]*?<content[^>]*src\s*=\s*"([^"]+)"/g)) {
+    toc.push({ label: decodeEntities(m[1]).trim(), path: resolvePath(base, m[2]),
+               fragment: (m[2].split('#')[1] || '') });
+  }
+  return toc;
+}
+
+// `sample` is one chapter's XHTML or an array of chapter XHTML strings.
+// Checking only the first spine item is not enough: cover/title pages are
+// usually horizontal (hltr) even in vertical books, while the text chapters
+// carry class="vrtl" on <html> (EBPAJ-style EPUBs) with the actual
+// writing-mode rule living in the book's CSS, which the reader replaces.
+function isVertical(opf, sample) {
+  if (opf.pageProgression === 'rtl') return true;
+  if (/vertical/.test(opf.primaryWritingMode || '')) return true;
+  const s = Array.isArray(sample) ? sample.join('\n') : String(sample || '');
+  if (/writing-mode\s*:\s*vertical-rl/.test(s) || /-epub-writing-mode\s*:\s*vertical-rl/.test(s)) return true;
+  let vrtl = 0, hltr = 0;
+  for (const m of s.matchAll(/class\s*=\s*"([^"]*)"|class\s*=\s*'([^']*)'/g)) {
+    const tokens = (m[1] || m[2] || '').split(/\s+/);
+    if (tokens.includes('vrtl') || tokens.includes('vertical-rl')) vrtl++;
+    if (tokens.includes('hltr') || tokens.includes('horizontal-tb')) hltr++;
+  }
+  return vrtl > 0 && vrtl >= hltr;
+}
+
+const IMAGE_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp' };
+
+// Inline chapter images as data URIs so the WebView needs no file/network
+// access. Covers <img src>, single-quoted attributes, srcset, and SVG
+// <image xlink:href>/<image href> wrappers (used for cover and illustration
+// pages in many Japanese EPUBs).
+function inlineImages(xhtml, chapterPath, files, encodeBase64) {
+  const base = dirOf(chapterPath);
+  const toDataUri = (src) => {
+    if (/^(data:|https?:)/.test(src)) return null;
+    const p = resolvePath(base, src);
+    const ext = (p.split('.').pop() || '').toLowerCase();
+    if (files[p] && IMAGE_MIME[ext]) {
+      return `data:${IMAGE_MIME[ext]};base64,${encodeBase64(files[p])}`;
+    }
+    return null;
+  };
+  let out = String(xhtml).replace(
+    /(<(?:img|image)\b[^>]*?\s)(src|xlink:href|href)(\s*=\s*)("([^"]+)"|'([^']+)')/gi,
+    (whole, pre, name, eq, quoted, dq, sq) => {
+      const uri = toDataUri(dq || sq);
+      if (!uri) return whole;
+      const q = quoted.charAt(0);
+      return `${pre}${name}${eq}${q}${uri}${q}`;
+    });
+  out = out.replace(/(<img\b[^>]*?\ssrcset\s*=\s*")([^"]+)(")/gi,
+    (whole, pre, value, post) => {
+      const mapped = value.split(',').map((entry) => {
+        const parts = entry.trim().split(/\s+/);
+        const uri = parts[0] && toDataUri(parts[0]);
+        return uri ? [uri, ...parts.slice(1)].join(' ') : entry.trim();
+      });
+      return pre + mapped.join(', ') + post;
+    });
+  return out;
+}
+
+// Resolve an in-book link href against the chapter it appears in.
+function resolveLink(chapterPath, href) {
+  const raw = String(href || '');
+  const hash = raw.indexOf('#');
+  const fragment = hash >= 0 ? decodeURIComponent(raw.slice(hash + 1)) : '';
+  if (hash === 0 || raw === '') return { path: chapterPath, fragment };
+  return { path: resolvePath(dirOf(chapterPath), raw), fragment };
+}
+
+// Books are untrusted input rendered in a WebView that runs the reader's
+// own pagination script. Strip anything executable or externally loading
+// from chapter markup before it reaches the WebView: script/iframe/object/
+// form elements, event-handler attributes, javascript:/data:text/html URLs,
+// and inline styles that fetch external resources.
+function sanitizeHtml(xhtml) {
+  return String(xhtml)
+    .replace(/<(script|iframe|object|embed|form|base|style|link|meta)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(script|iframe|object|embed|form|base|style|link|meta)\b[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(srcdoc|formaction|ping)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/((?:href|src|xlink:href|action)\s*=\s*)("|\')\s*(?:javascript:|vbscript:|data\s*:\s*text\/html)[^"\']*\2/gi, '$1$2#$2')
+    .replace(/(\sstyle\s*=\s*)("([^"]*)"|'([^']*)')/gi, (whole, pre, quoted, dq, sq) => {
+      const value = dq != null ? dq : sq;
+      if (/url\s*\(|expression\s*\(|javascript:/i.test(value)) return '';
+      return whole;
+    });
+}
+
+function stripHtml(xhtml) {
+  return decodeEntities(String(xhtml)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<rt[^>]*>[\s\S]*?<\/rt>/gi, '')
+    .replace(/<\/(p|div|h[1-6]|li|tr|section|article)>/gi, ' ')
+    .replace(/<br[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, ''))
+    .replace(/\s+/g, ' ').trim();
+}
+
+function searchChapters(chapters, query, limit) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  const max = limit || 100;
+  const results = [];
+  chapters.forEach((ch, index) => {
+    const text = ch.text || stripHtml(ch.xhtml || '');
+    let pos = 0;
+    while (results.length < max) {
+      const i = text.indexOf(q, pos);
+      if (i < 0) break;
+      results.push({ chapterIndex: index, offset: i,
+        snippet: text.slice(Math.max(0, i - 30), i + q.length + 30) });
+      pos = i + q.length;
+    }
+  });
+  return results;
+}
+
+// progress: chapterIndex + fraction within chapter -> overall percent and pages left estimate
+function progress(chapterIndex, chapterCount, fractionInChapter, pagesInChapter, pageInChapter) {
+  const frac = Math.min(1, Math.max(0, fractionInChapter || 0));
+  const overall = chapterCount > 0 ? (chapterIndex + frac) / chapterCount : 0;
+  const pagesLeftInChapter = Math.max(0, (pagesInChapter || 1) - (pageInChapter || 0) - 1);
+  return { percent: Math.round(overall * 1000) / 10, pagesLeftInChapter };
+}
+
+module.exports = { decodeEntities, resolvePath, parseContainer, parseOpf,
+  parseNavToc, parseNcxToc, isVertical, inlineImages, resolveLink,
+  sanitizeHtml, stripHtml, searchChapters, progress };
