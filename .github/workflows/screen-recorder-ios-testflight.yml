@@ -33,6 +33,13 @@ jobs:
 
       - name: Check environment
         run: |
+          ls -d /Applications/Xcode*.app
+          # App Store Connect requires builds made with Xcode 26 / iOS 26 SDK;
+          # the macos-15 default (Xcode 16.4) produces silently invalidated
+          # binaries that never appear in TestFlight.
+          XCODE26=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE26" ]; then echo "Xcode 26 not found on runner" && exit 1; fi
+          sudo xcode-select -s "$XCODE26"
           xcodebuild -version
           sw_vers
 
@@ -71,6 +78,26 @@ jobs:
         run: |
           unzip -l ./screen-recorder.ipa | grep -E "PlugIns/BroadcastExtension.appex" \
             || (echo "BroadcastExtension.appex not found in IPA" && exit 1)
+          rm -rf /tmp/ipa-check && mkdir -p /tmp/ipa-check
+          unzip -q ./screen-recorder.ipa -d /tmp/ipa-check
+          APP=$(ls -d /tmp/ipa-check/Payload/*.app)
+          APPEX="$APP/PlugIns/BroadcastExtension.appex"
+          echo "== appex Info.plist =="
+          plutil -p "$APPEX/Info.plist"
+          echo "== appex entitlements =="
+          codesign -d --entitlements :- "$APPEX" 2>/dev/null || true
+          echo "== main app version/build =="
+          plutil -extract CFBundleShortVersionString raw "$APP/Info.plist"
+          plutil -extract CFBundleVersion raw "$APP/Info.plist"
+          # Gate: extension must carry its NSExtension declaration and match
+          # the host app version/build, otherwise ASC invalidates silently.
+          plutil -extract NSExtension.NSExtensionPointIdentifier raw "$APPEX/Info.plist" \
+            | grep -qx "com.apple.broadcast-services-upload"
+          test "$(plutil -extract CFBundleShortVersionString raw "$APPEX/Info.plist")" = \
+               "$(plutil -extract CFBundleShortVersionString raw "$APP/Info.plist")"
+          test "$(plutil -extract CFBundleVersion raw "$APPEX/Info.plist")" = \
+               "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")"
+          ls "$APPEX"
 
       - name: Save IPA artifact
         uses: actions/upload-artifact@v4
