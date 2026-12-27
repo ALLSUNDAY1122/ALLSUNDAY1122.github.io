@@ -9,7 +9,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var writer: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
     private var appAudioInput: AVAssetWriterInput?
-    private var micInput: AVAssetWriterInput?
+    private var segmentIndex = 0
+    private var segmentStart = CMTime.zero
+    private var finishingWriters: [AVAssetWriter] = []
+    private var recordingsDir: URL?
+    private var baseName = ""
     private var sessionStarted = false
     private var startTime = CMTime.zero
     private var outputURL: URL?
@@ -19,11 +23,35 @@ final class SampleHandler: RPBroadcastSampleHandler {
             forSecurityApplicationGroupIdentifier: appGroup) else { return }
         let dir = container.appendingPathComponent("Recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        recordingsDir = dir
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyyMMdd-HHmmss"
-        let url = dir.appendingPathComponent("rec-\(fmt.string(from: Date())).mp4")
+        baseName = "rec-\(fmt.string(from: Date()))"
+        segmentIndex = 0
+        startSegment()
+    }
+
+    private func startSegment() {
+        guard let dir = recordingsDir else { return }
+        segmentIndex += 1
+        let url = dir.appendingPathComponent(String(format: "%@-%03d.mp4", baseName, segmentIndex))
         outputURL = url
         writer = try? AVAssetWriter(outputURL: url, fileType: .mp4)
+        videoInput = nil
+        appAudioInput = nil
+        sessionStarted = false
+    }
+
+    // 30秒ごとにファイルを確定する。途中で落ちても確定済み分は残る。
+    private func rotateSegment() {
+        guard let old = writer, old.status == .writing else { startSegment(); return }
+        videoInput?.markAsFinished()
+        appAudioInput?.markAsFinished()
+        finishingWriters.append(old)
+        old.finishWriting { [weak self] in
+            self?.finishingWriters.removeAll { $0 === old }
+        }
+        startSegment()
     }
 
     override func broadcastPaused() {}
@@ -33,7 +61,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let writer, writer.status == .writing else { return }
         videoInput?.markAsFinished()
         appAudioInput?.markAsFinished()
-        micInput?.markAsFinished()
         let sem = DispatchSemaphore(value: 0)
         writer.finishWriting { sem.signal() }
         _ = sem.wait(timeout: .now() + 8)
@@ -43,12 +70,16 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let writer, videoInput == nil,
               let format = CMSampleBufferGetFormatDescription(videoBuffer) else { return }
         let dims = CMVideoFormatDescriptionGetDimensions(format)
+        // 低画質優先: 長辺854px（480p相当）へ縮小、約0.8Mbps
+        let scale = min(1.0, 854.0 / Double(max(dims.width, dims.height)))
+        let outW = max(2, Int(Double(dims.width) * scale) / 2 * 2)
+        let outH = max(2, Int(Double(dims.height) * scale) / 2 * 2)
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: Int(dims.width),
-            AVVideoHeightKey: Int(dims.height),
+            AVVideoWidthKey: outW,
+            AVVideoHeightKey: outH,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: 6_000_000,
+                AVVideoAverageBitRateKey: 800_000,
                 AVVideoExpectedSourceFrameRateKey: 30,
                 AVVideoMaxKeyFrameIntervalKey: 60,
             ],
@@ -62,27 +93,29 @@ final class SampleHandler: RPBroadcastSampleHandler {
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: 44100,
             AVNumberOfChannelsKey: 2,
-            AVEncoderBitRateKey: 128_000,
+            AVEncoderBitRateKey: 64_000,
         ]
         let a = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
         a.expectsMediaDataInRealTime = true
         if writer.canAdd(a) { writer.add(a) }
         appAudioInput = a
 
-        let m = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
-        m.expectsMediaDataInRealTime = true
-        if writer.canAdd(m) { writer.add(m) }
-        micInput = m
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard let writer else { return }
         switch sampleBufferType {
         case .video:
+            let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            if sessionStarted && CMTimeGetSeconds(pts - segmentStart) >= 30 {
+                rotateSegment()
+            }
+            guard let writer else { return }
             if videoInput == nil { setupInputs(videoBuffer: sampleBuffer) }
             if !sessionStarted {
                 guard writer.startWriting() else { return }
-                startTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                startTime = pts
+                segmentStart = pts
                 writer.startSession(atSourceTime: startTime)
                 sessionStarted = true
             }
@@ -95,10 +128,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                   let input = appAudioInput, input.isReadyForMoreMediaData else { return }
             input.append(sampleBuffer)
         case .audioMic:
-            guard sessionStarted,
-                  CMSampleBufferGetPresentationTimeStamp(sampleBuffer) >= startTime,
-                  let input = micInput, input.isReadyForMoreMediaData else { return }
-            input.append(sampleBuffer)
+            break // マイクは録らない（アプリ音声のみ）
         @unknown default:
             break
         }

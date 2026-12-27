@@ -28,7 +28,7 @@ export default function App() {
       <Text style={styles.note}>
         下の赤いボタンを押して開始すると、他アプリを使っている間も全画面を録画します。
         停止はステータスバーの赤い表示、またはコントロールセンターから。
-        音声はアプリ音声とマイク（ボタン長押しで切替）を含みます。
+        低画質（480p相当）で30秒ごとに分割保存します。音声はアプリ音声のみです。
       </Text>
       <BroadcastPickerView style={styles.picker} />
       <Button title="録画一覧を更新" onPress={reload} />

@@ -81,7 +81,7 @@ class BroadcastPickerNativeView: ExpoView {
     required init(appContext: AppContext? = nil) {
         super.init(appContext: appContext)
         picker.preferredExtension = "jp.allsunday1122.screenrec.broadcast"
-        picker.showsMicrophoneButton = true
+        picker.showsMicrophoneButton = false
         picker.backgroundColor = .systemRed
         picker.layer.cornerRadius = 12
         picker.clipsToBounds = true
