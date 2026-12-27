@@ -91,5 +91,15 @@ class BroadcastPickerNativeView: ExpoView {
     override func layoutSubviews() {
         super.layoutSubviews()
         picker.frame = bounds
+        // RPSystemBroadcastPickerViewの内蔵ボタンは中央の小さい領域しか
+        // 占めず、赤い面の大部分をタップしても反応しない。ボタンを全面に広げる。
+        for sub in picker.subviews {
+            if let button = sub as? UIButton {
+                button.frame = picker.bounds
+                button.imageView?.contentMode = .scaleAspectFit
+                button.contentHorizontalAlignment = .fill
+                button.contentVerticalAlignment = .fill
+            }
+        }
     }
 }
