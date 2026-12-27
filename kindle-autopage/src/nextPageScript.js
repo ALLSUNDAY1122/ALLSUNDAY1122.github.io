@@ -115,12 +115,8 @@ function buildNextPageScript(direction) {
       });
     }
 
-    // 3) 画面端座標
-    var x = Math.floor(window.innerWidth * edgeRatio);
-    var y = Math.floor(window.innerHeight * 0.5);
-    var target = document.elementFromPoint(x, y) || document.body;
-    if (target) dispatchTap(target, x, y);
-    return 'fallback:key+tap';
+    // 画面端タップは縦スクロールの原因になるため使わない
+    return 'fallback:key';
   } catch (e) {
     return 'error:' + (e && e.message ? e.message : String(e));
   }
