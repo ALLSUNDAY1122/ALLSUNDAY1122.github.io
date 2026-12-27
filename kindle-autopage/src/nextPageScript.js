@@ -2,7 +2,7 @@
 // direction: 'left' = 左送り（日本語縦書きの次ページ、初期値）
 //            'right' = 右送り（横書きの次ページ）
 // 順序: 1) ページ送りエリア要素へ pointer/touch/mouse 一式
-//       2) キーイベント（左: ArrowLeft / 右: ArrowRight のみ。PageDown/Spaceは縦スクロールになるため使わない）
+//       2) キーイベント（左: ArrowLeft / 右: ArrowRight、共通 PageDown / Space）
 //       3) 画面端座標（左: 幅8% / 右: 幅92%）へ pointer/touch/mouse 一式
 // 書籍データの取得・保存はしない。操作イベント送信のみ。
 function normalizeDirection(direction) {
@@ -104,7 +104,7 @@ function buildNextPageScript(direction) {
     }
 
     // 2) キーイベント（keydown + keyup）
-    var keys = [arrowKey];
+    var keys = [arrowKey, 'PageDown', ' '];
     for (var j = 0; j < keys.length; j++) {
       var code = keys[j] === ' ' ? 'Space' : keys[j];
       ['keydown', 'keyup'].forEach(function(type){
