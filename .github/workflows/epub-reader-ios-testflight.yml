@@ -32,6 +32,14 @@ jobs:
         run: npm test
       - name: Install EAS CLI
         run: npm install -g eas-cli@latest
+      - name: Init EAS project
+        run: eas init --account allsunday1122 --non-interactive
+        working-directory: epub-reader
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Show EAS projectId
+        working-directory: epub-reader
+        run: node -e "console.log('extra.eas.projectId:', require('./app.json').expo?.extra?.eas?.projectId)"
       - name: EAS build iOS (local)
         working-directory: epub-reader
         env:
