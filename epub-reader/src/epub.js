@@ -231,3 +231,83 @@ function progress(chapterIndex, chapterCount, fractionInChapter, pagesInChapter,
 module.exports = { decodeEntities, resolvePath, parseContainer, parseOpf,
   parseNavToc, parseNcxToc, isVertical, inlineImages, resolveLink,
   sanitizeHtml, stripHtml, searchChapters, progress };
+
+// --- APP-20261228-05-EPUB-FIX helpers ---
+
+// TOC entries that are not body content (cover / title / colophon-source
+// pages, replacement-char garbage) and exact duplicates are dropped.
+// Entries pointing outside the spine are also dropped when spinePaths given.
+const NON_BODY_LABEL = /^(〈?\s*(カバー|表紙|裏表紙|大扉|扉|cover|back\s*cover|タイトルページ|title\s*page|底本|奥付|目次|contents?|toc)\s*〉?)$/i;
+function cleanToc(toc, spinePaths) {
+  const spine = spinePaths && spinePaths.length ? new Set(spinePaths) : null;
+  const seen = new Set();
+  const out = [];
+  for (const t of toc || []) {
+    const label = String(t.label || '').replace(/\s+/g, ' ').trim();
+    if (!label || label.includes('�')) continue;
+    if (NON_BODY_LABEL.test(label)) continue;
+    if (/底本/.test(label)) continue;
+    if (spine && !spine.has(t.path)) continue;
+    const key = label + '|' + t.path + '|' + (t.fragment || '');
+    const key2 = t.path + '|' + (t.fragment || '');
+    if (seen.has(key) || seen.has(key2)) continue;
+    seen.add(key); seen.add(key2);
+    out.push({ ...t, label });
+  }
+  return out;
+}
+
+// Progress weighted by chapter text length, so one page turn moves the
+// percent by a small step even when chapters differ greatly in length.
+function weightedProgress(chapterLengths, chapterIndex, fractionInChapter, pagesInChapter, pageInChapter) {
+  const lengths = (chapterLengths || []).map((n) => Math.max(1, n || 0));
+  const total = lengths.reduce((a, b) => a + b, 0) || 1;
+  const before = lengths.slice(0, chapterIndex).reduce((a, b) => a + b, 0);
+  const frac = Math.min(1, Math.max(0, fractionInChapter || 0));
+  const overall = (before + (lengths[chapterIndex] || 0) * frac) / total;
+  const pagesLeftInChapter = Math.max(0, (pagesInChapter || 1) - (pageInChapter || 0) - 1);
+  return { percent: Math.round(overall * 1000) / 10, pagesLeftInChapter };
+}
+
+// A chapter that is essentially just a cover/illustration image.
+function isImageOnlyChapter(xhtml) {
+  const s = String(xhtml || '');
+  if (!/<(img|svg|image)\b/i.test(s)) return false;
+  return stripHtml(s).length < 20;
+}
+
+function coverExtension(coverPath) {
+  const ext = (String(coverPath || '').split('.').pop() || '').toLowerCase();
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? ext : 'jpg';
+}
+
+// Tap direction: vertical books advance on left tap, horizontal on right.
+function tapDirection(vertical, side) {
+  if (side === 'center') return 0;
+  if (vertical) return side === 'left' ? 1 : -1;
+  return side === 'right' ? 1 : -1;
+}
+
+// Pagination math shared with the WebView script: total content width in
+// the paging axis divided by one page width.
+function pageCountFor(totalWidth, pageWidth) {
+  if (!pageWidth || pageWidth <= 0) return 1;
+  return Math.max(1, Math.ceil((totalWidth - 1) / pageWidth));
+}
+
+module.exports.cleanToc = cleanToc;
+module.exports.weightedProgress = weightedProgress;
+module.exports.isImageOnlyChapter = isImageOnlyChapter;
+module.exports.coverExtension = coverExtension;
+module.exports.tapDirection = tapDirection;
+module.exports.pageCountFor = pageCountFor;
+
+// Vertical pagination stride: whole lines per page, so a page boundary
+// never cuts a line in half. Lines are fontSize*lineHeight apart; the
+// usable width excludes both margins.
+function verticalStride(pageWidth, margin, fontSize, lineHeight) {
+  const pitch = Math.max(1, (fontSize || 18) * (lineHeight || 1.8));
+  const usable = Math.max(pitch, (pageWidth || 0) - 2 * (margin || 0));
+  return Math.max(1, Math.floor(usable / pitch)) * pitch;
+}
+module.exports.verticalStride = verticalStride;
