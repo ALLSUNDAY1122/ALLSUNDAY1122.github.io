@@ -54,6 +54,8 @@ jobs:
           EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-key.p8
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "5"
         run: |
           printf '%s' "${{ secrets.ASC_PRIVATE_KEY }}" > "$EXPO_ASC_API_KEY_PATH"
           eas build --platform ios --profile production --local --non-interactive --output "$PWD/build.ipa"
