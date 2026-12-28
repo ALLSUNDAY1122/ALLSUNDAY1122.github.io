@@ -246,3 +246,87 @@ test('EPUB-FIX sanitize drops inline page breaks', () => {
   assert.ok(!/page-break/.test(out));
   assert.ok(/color:red/.test(out));
 });
+
+test('P0-A canonical position counts ruby-excluded chars, image unit distinct', () => {
+  assert.strictEqual(epub.charCount('<p>漢<ruby>字<rt>じ</rt></ruby>です</p>'), 4);
+  const p = epub.makePosition('book1', 'c2', 120);
+  assert.ok(epub.isCanonicalPosition(p));
+  assert.strictEqual(epub.makePosition('book1', 'img1', 999, 'image').kind, 'image');
+  const chapters = [{ id: 'c1', text: 'あ'.repeat(1000) }, { id: 'c2', text: 'い'.repeat(1000) }];
+  const loc = epub.positionToFraction(chapters, epub.makePosition('book1', 'c2', 500));
+  assert.strictEqual(loc.bookFraction, 0.75);
+  const back = epub.fractionToPosition('book1', chapters, 1, 0.5);
+  assert.deepStrictEqual([back.spineId, back.offset], ['c2', 500]);
+});
+
+test('P0-A footer chapter n/m and final 100% exception', () => {
+  const chapters = [{ id: 'c1', text: 'あ'.repeat(1000) }, { id: 'c2', text: 'い'.repeat(1000) }];
+  const mid = epub.footerInfo(chapters, epub.makePosition('b', 'c1', 999), 9, 10);
+  assert.strictEqual(mid.chapterLabel, 'この章 10/10画面');
+  assert.ok(mid.percent <= 99);
+  const fin = epub.footerInfo(chapters, epub.makePosition('b', 'c2', 900), 9, 10);
+  assert.strictEqual(fin.percent, 100);
+});
+
+test('P0-A page ranges: one missing line and one duplicated line MUST fail', () => {
+  const line = 40; // chars per line
+  const good = [{ start: 0, end: 10 * line }, { start: 10 * line, end: 20 * line }];
+  assert.ok(epub.verifyPageRanges(20 * line, good).ok);
+  const missing = [{ start: 0, end: 10 * line }, { start: 11 * line, end: 20 * line }];
+  assert.strictEqual(epub.verifyPageRanges(20 * line, missing).ok, false);
+  const dup = [{ start: 0, end: 11 * line }, { start: 10 * line, end: 20 * line }];
+  assert.strictEqual(epub.verifyPageRanges(20 * line, dup).ok, false);
+  const blankMid = [{ start: 0, end: 100 }, { start: 100, end: 100 }, { start: 100, end: 200 }];
+  assert.strictEqual(epub.verifyPageRanges(200, blankMid).ok, false);
+  assert.ok(epub.verifyPageRanges(200, blankMid, [1]).ok);
+  assert.ok(epub.verifyRenderedPages('abcdef', ['abc', 'def']).ok);
+  assert.strictEqual(epub.verifyRenderedPages('abcdef', ['abc', 'ef']).ok, false);
+  assert.strictEqual(epub.verifyRenderedPages('abcdef', ['abcd', 'cdef']).ok, false);
+});
+
+test('P0-A taps net count, ends invariant, reduce motion', () => {
+  assert.strictEqual(epub.applyTaps(5, [1, 1, 1, -1, 1], 0, 20), 8);
+  assert.strictEqual(epub.applyTaps(0, [-1, -1], 0, 20), 0);
+  assert.strictEqual(epub.applyTaps(20, [1, 1], 0, 20), 20);
+  assert.strictEqual(epub.transitionMs(true), 0);
+  assert.strictEqual(epub.transitionMs(false), 180);
+});
+
+test('P0-A fixed layout detection', () => {
+  assert.ok(epub.isFixedLayout('<meta property="rendition:layout">pre-paginated</meta>'));
+  assert.strictEqual(epub.isFixedLayout('<meta property="rendition:layout">reflowable</meta>'), false);
+});
+
+test('P0-A migration exact/approximate, legacy kept, bookmarks individual', () => {
+  const chaptersByBook = { b1: [{ id: 'c1', text: 'あ'.repeat(1000) }, { id: 'c2', text: 'い'.repeat(1000) }] };
+  const legacy = { books: [], settings: {},
+    positions: { b1: { chapterIndex: 1, pageIndex: 3 } },
+    bookmarks: { b1: [{ chapterIndex: 0, pageIndex: 0, charOffset: 42 },
+                      { chapterIndex: 1, pageIndex: 1, text: 'いいい' }] },
+    highlights: {} };
+  const r = epub.migrateStore(legacy, chaptersByBook);
+  assert.strictEqual(r.store.formatVersion, 2);
+  assert.strictEqual(r.store.migrationDone, true);
+  assert.deepStrictEqual(r.store.legacyV1.positions, legacy.positions);
+  assert.ok(epub.isCanonicalPosition(r.store.positions.b1));
+  assert.strictEqual(r.store.bookmarks.b1[0].position.offset, 42);
+  assert.strictEqual(r.exact, 2);
+  assert.strictEqual(r.approximate, 1);
+  const again = epub.migrateStore(r.store, chaptersByBook);
+  assert.ok(again.alreadyMigrated);
+});
+test('P0-A layoutMargins: start side fixed, end absorbs remainder, safeArea', () => {
+  const v = epub.layoutMargins(390, 37, 18, 1.8, true, { right: 0, left: 0 });
+  assert.equal(v.start, 37);
+  assert.ok(v.end >= 37);
+  assert.ok(Math.abs(v.textWidth / epub.linePitch(18, 1.8) - Math.round(v.textWidth / epub.linePitch(18, 1.8))) < 1e-9);
+  assert.equal(v.start + v.textWidth + v.end, 390);
+  const h = epub.layoutMargins(390, 37, 18, 1.8, false, { left: 47, right: 47 });
+  assert.equal(h.start, 37 + 47);
+  assert.ok(h.end >= 37 + 47);
+});
+test('P0-A load fallback only after timeout and not ready', () => {
+  assert.equal(epub.shouldShowLoadFallback(4999, false), false);
+  assert.equal(epub.shouldShowLoadFallback(5000, false), true);
+  assert.equal(epub.shouldShowLoadFallback(99999, true), false);
+});
