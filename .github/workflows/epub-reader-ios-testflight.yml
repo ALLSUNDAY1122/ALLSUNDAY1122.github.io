@@ -72,5 +72,6 @@ jobs:
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          printf '%s' "${{ secrets.ASC_PRIVATE_KEY }}" > "$EXPO_ASC_API_KEY_PATH"
-          eas submit --platform ios --profile production --path "$PWD/build.ipa" --non-interactive
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "${{ secrets.ASC_PRIVATE_KEY }}" > ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+          xcrun altool --upload-app -f "$PWD/build.ipa" -t ios --apiKey "${{ secrets.ASC_KEY_ID }}" --apiIssuer "${{ secrets.ASC_ISSUER_ID }}"
