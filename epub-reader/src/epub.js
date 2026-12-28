@@ -378,3 +378,156 @@ module.exports.estimateBookPages = estimateBookPages;
 module.exports.locateFraction = locateFraction;
 module.exports.sliderToFraction = sliderToFraction;
 module.exports.fractionToSlider = fractionToSlider;
+
+// --- EPUB-FIX-20261228-05-RESUME P0-A core (pure, testable) ---
+// Canonical position: exactly one kind. {v:2, bookId, spineId, offset, kind}
+// offset counts characters via countText() only (ruby readings excluded).
+// kind: 'text' | 'image' (image chapters are a position unit of their own).
+const POSITION_VERSION = 2;
+function countText(xhtmlOrText) {
+  const s = String(xhtmlOrText || '');
+  return /</.test(s) ? stripHtml(s) : s.replace(/\s+/g, ' ').trim();
+}
+function charCount(xhtmlOrText) { return countText(xhtmlOrText).length; }
+function makePosition(bookId, spineId, offset, kind) {
+  return { v: POSITION_VERSION, bookId: String(bookId), spineId: String(spineId),
+    offset: Math.max(0, Math.floor(offset || 0)), kind: kind === 'image' ? 'image' : 'text' };
+}
+function isCanonicalPosition(p) {
+  return !!p && p.v === POSITION_VERSION && typeof p.bookId === 'string' &&
+    typeof p.spineId === 'string' && Number.isInteger(p.offset) && p.offset >= 0 &&
+    (p.kind === 'text' || p.kind === 'image');
+}
+// chapters: [{id(spineId), text|xhtml, imageOnly}] in spine order.
+function positionToFraction(chapters, pos) {
+  const lens = chapters.map((c) => Math.max(1, charCount(c.text != null ? c.text : c.xhtml)));
+  const i = chapters.findIndex((c) => String(c.id) === String(pos.spineId));
+  if (i < 0) return null;
+  const total = lens.reduce((a, b) => a + b, 0);
+  const before = lens.slice(0, i).reduce((a, b) => a + b, 0);
+  const within = pos.kind === 'image' ? 0 : Math.min(pos.offset, lens[i]);
+  return { chapterIndex: i, fractionInChapter: within / lens[i],
+    bookFraction: (before + within) / total, lengths: lens };
+}
+function fractionToPosition(bookId, chapters, chapterIndex, fractionInChapter) {
+  const c = chapters[chapterIndex];
+  if (!c) return null;
+  const len = charCount(c.text != null ? c.text : c.xhtml);
+  const image = !!c.imageOnly;
+  return makePosition(bookId, c.id, image ? 0 : Math.floor(
+    Math.min(1, Math.max(0, fractionInChapter || 0)) * len), image ? 'image' : 'text');
+}
+// Footer: left "この章 n/m画面", right whole-book % by char ratio.
+// Final screen of the book is exactly 100% (exception); before that, cap 99.
+function footerInfo(chapters, pos, pageInChapter, pagesInChapter) {
+  const loc = positionToFraction(chapters, pos);
+  const n = Math.max(1, (pageInChapter || 0) + 1);
+  const m = Math.max(n, pagesInChapter || 1);
+  const isLastChapter = loc && loc.chapterIndex === chapters.length - 1;
+  const isFinalScreen = !!isLastChapter && n >= m;
+  let percent = loc ? Math.floor(loc.bookFraction * 100) : 0;
+  if (isFinalScreen) percent = 100; else percent = Math.min(99, percent);
+  return { chapterLabel: `この章 ${n}/${m}画面`, percent, isFinalScreen };
+}
+// Pagination verification layer 2: pages are half-open [start,end) ranges
+// over the chapter text. Any gap (missing line) or overlap (duplicated
+// line) is a failure; blank pages are only allowed at chapter end,
+// source-specified breaks, or before images (caller flags allowedBlank).
+function verifyPageRanges(textLength, ranges, allowedBlankIndexes) {
+  const allowed = new Set(allowedBlankIndexes || []);
+  const errors = [];
+  let cursor = 0;
+  (ranges || []).forEach((r, i) => {
+    if (r.start > cursor) errors.push({ type: 'missing', page: i, from: cursor, to: r.start });
+    if (r.start < cursor) errors.push({ type: 'duplicate', page: i, from: r.start, to: cursor });
+    if (r.end < r.start) errors.push({ type: 'inverted', page: i });
+    if (r.end === r.start && !allowed.has(i) && i !== (ranges.length - 1))
+      errors.push({ type: 'blank', page: i });
+    cursor = Math.max(cursor, r.end);
+  });
+  if (cursor < textLength) errors.push({ type: 'missing', page: (ranges || []).length, from: cursor, to: textLength });
+  return { ok: errors.length === 0, errors };
+}
+// Layer 1+3 helper: compare rendered page texts against source text.
+// Rendered pages joined must equal source exactly (no missing/dup lines).
+function verifyRenderedPages(sourceText, renderedPageTexts) {
+  const joined = (renderedPageTexts || []).join('');
+  if (joined === sourceText) return { ok: true, errors: [] };
+  let i = 0;
+  while (i < Math.min(joined.length, sourceText.length) && joined[i] === sourceText[i]) i++;
+  return { ok: false, errors: [{ type: joined.length < sourceText.length ? 'missing' : 'duplicate', at: i }] };
+}
+// Fixed-layout detection (OPF rendition:layout / pre-paginated).
+function isFixedLayout(opfXml) {
+  const s = String(opfXml || '');
+  return /rendition:layout[^<]*pre-paginated/.test(s) ||
+    /name\s*=\s*"fixed-layout"\s+content\s*=\s*"true"/.test(s) ||
+    /property\s*=\s*"rendition:layout"[^>]*>\s*pre-paginated/.test(s);
+}
+// Tap queue: rapid taps finish transitions immediately; final position must
+// equal start + net input count, clamped at both ends (invariant).
+function applyTaps(start, dirs, min, max) {
+  let pos = start;
+  for (const d of dirs || []) pos = Math.max(min, Math.min(max, pos + (d > 0 ? 1 : -1)));
+  return pos;
+}
+function transitionMs(reduceMotion) { return reduceMotion ? 0 : 180; }
+// Store migration: keep legacy data untouched under legacyV1, add version +
+// migration flag, convert positions/bookmarks individually. Exact restore
+// when legacy charOffset/text anchor exists; otherwise approximate (counted).
+function migrateStore(store, chaptersByBook) {
+  const src = store || {};
+  if (src.formatVersion === POSITION_VERSION && src.migrationDone) {
+    return { store: src, exact: 0, approximate: 0, alreadyMigrated: true };
+  }
+  let exact = 0, approximate = 0;
+  const convert = (bookId, legacy) => {
+    if (!legacy) return null;
+    if (isCanonicalPosition(legacy)) { exact++; return legacy; }
+    const chapters = (chaptersByBook || {})[bookId] || [];
+    const c = chapters[legacy.chapterIndex || 0];
+    if (!c) { approximate++; return makePosition(bookId, '', 0, 'text'); }
+    if (legacy.charOffset != null) { exact++; return makePosition(bookId, c.id, legacy.charOffset, c.imageOnly ? 'image' : 'text'); }
+    if (legacy.text) {
+      const at = countText(c.text != null ? c.text : c.xhtml).indexOf(String(legacy.text).slice(0, 20));
+      if (at >= 0) { exact++; return makePosition(bookId, c.id, at, 'text'); }
+    }
+    approximate++;
+    return fractionToPosition(bookId, chapters, legacy.chapterIndex || 0,
+      legacy.pageCount ? (legacy.pageIndex || 0) / legacy.pageCount : 0) ||
+      makePosition(bookId, c.id, 0, 'text');
+  };
+  const positions = {};
+  for (const [bookId, legacy] of Object.entries(src.positions || {})) positions[bookId] = convert(bookId, legacy);
+  const bookmarks = {};
+  for (const [bookId, list] of Object.entries(src.bookmarks || {})) {
+    bookmarks[bookId] = (list || []).map((b) => ({ ...b, position: convert(bookId, b) }));
+  }
+  return { exact, approximate, alreadyMigrated: false,
+    store: { ...src, formatVersion: POSITION_VERSION, migrationDone: true,
+      legacyV1: src.legacyV1 || { positions: src.positions || {}, bookmarks: src.bookmarks || {} },
+      positions, bookmarks } };
+}
+Object.assign(module.exports, { POSITION_VERSION, countText, charCount, makePosition,
+  isCanonicalPosition, positionToFraction, fractionToPosition, footerInfo,
+  verifyPageRanges, verifyRenderedPages, isFixedLayout, applyTaps, transitionMs, migrateStore });
+// Start-side margin fixed; remainder absorbed on the end side so the text
+// block is an exact multiple of line pitch. Vertical: start=right.
+// safe = {left,right,top,bottom} safe-area insets; start side never shrinks
+// below side+safeStart.
+function layoutMargins(screenWidth, side, fontSize, lineHeight, vertical, safe) {
+  const s = safe || {};
+  const safeStart = vertical ? (s.right || 0) : (s.left || 0);
+  const safeEnd = vertical ? (s.left || 0) : (s.right || 0);
+  const start = Math.max(0, side) + safeStart;
+  const pitch = linePitch(fontSize, lineHeight);
+  const usable = Math.max(pitch, screenWidth - start - Math.max(0, side) - safeEnd);
+  const textWidth = linesPerPage(usable, fontSize, lineHeight) * pitch;
+  const end = Math.max(Math.max(0, side) + safeEnd, screenWidth - start - textWidth);
+  return { start, end, textWidth, stride: vertical ? textWidth + start + end : screenWidth };
+}
+const LOAD_TIMEOUT_MS = 5000;
+function shouldShowLoadFallback(elapsedMs, ready) {
+  return !ready && elapsedMs >= LOAD_TIMEOUT_MS;
+}
+Object.assign(module.exports, { layoutMargins, LOAD_TIMEOUT_MS, shouldShowLoadFallback });
