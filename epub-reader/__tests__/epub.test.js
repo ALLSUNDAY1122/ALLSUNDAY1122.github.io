@@ -171,8 +171,8 @@ test('coverExtension and tapDirection', () => {
   assert.strictEqual(epub.coverExtension('images/cover'), 'jpg');
   assert.strictEqual(epub.tapDirection(true, 'left'), 1);
   assert.strictEqual(epub.tapDirection(true, 'right'), -1);
-  assert.strictEqual(epub.tapDirection(false, 'right'), 1);
-  assert.strictEqual(epub.tapDirection(false, 'left'), -1);
+  assert.strictEqual(epub.tapDirection(false, 'left'), 1);
+  assert.strictEqual(epub.tapDirection(false, 'right'), -1);
   assert.strictEqual(epub.tapDirection(true, 'center'), 0);
 });
 
@@ -203,4 +203,46 @@ test('search finds hits for in-book search jump', () => {
   const hits = epub.searchChapters(chapters, 'おじいさん');
   assert.strictEqual(hits.length, 2);
   assert.strictEqual(hits[0].chapterIndex, 1);
+});
+
+test('EPUB-FIX fixed margins and line-aligned stride', () => {
+  assert.deepStrictEqual(epub.READER_MARGINS, { top: 90, bottom: 92, side: 37 });
+  const pitch = epub.linePitch(18, 1.8);
+  const stride = epub.pageStride(390, 37, 18, 1.8);
+  assert.ok(stride <= 390 - 74);
+  assert.ok(Math.abs(stride / pitch - Math.round(stride / pitch)) < 1e-9);
+  // 100 consecutive pages: offsets are exact stride multiples, no drift
+  for (let i = 0; i < 100; i++) assert.ok(Math.abs(i * stride / pitch - Math.round(i * stride / pitch)) < 1e-9);
+  assert.strictEqual(epub.linesPerPage(844 - 90 - 92, 18, 1.8), Math.floor(662 / pitch));
+});
+
+test('EPUB-FIX whole-book integer percent and page estimate', () => {
+  const lengths = [1000, 9000];
+  assert.strictEqual(epub.bookPercentInt(lengths, 0, 0), 0);
+  assert.strictEqual(epub.bookPercentInt(lengths, 1, 0), 10); // whole book, not chapter
+  assert.strictEqual(epub.bookPercentInt(lengths, 1, 1), 100);
+  const est = epub.estimateBookPages(lengths, 1, 90, 0);
+  assert.strictEqual(est.total, 100);
+  assert.strictEqual(est.current, 11);
+  const est2 = epub.estimateBookPages(lengths, 1, 90, 89);
+  assert.strictEqual(est2.current, 100);
+});
+
+test('EPUB-FIX slider mapping and locateFraction round-trip', () => {
+  assert.strictEqual(epub.sliderToFraction(1, true), 0); // right end = book start (vertical)
+  assert.strictEqual(epub.sliderToFraction(0, true), 1);
+  assert.strictEqual(epub.sliderToFraction(0.25, false), 0.25);
+  const loc = epub.locateFraction([1000, 9000], 0.55);
+  assert.strictEqual(loc.chapterIndex, 1);
+  assert.ok(Math.abs(loc.fractionInChapter - 0.5) < 1e-9);
+  // chapter boundary: progress does not jump
+  const a = epub.bookPercentInt([1000, 9000], 0, 1);
+  const b = epub.bookPercentInt([1000, 9000], 1, 0);
+  assert.strictEqual(a, b);
+});
+
+test('EPUB-FIX sanitize drops inline page breaks', () => {
+  const out = epub.sanitizeHtml('<p style="page-break-before:always;color:red">x</p>');
+  assert.ok(!/page-break/.test(out));
+  assert.ok(/color:red/.test(out));
 });

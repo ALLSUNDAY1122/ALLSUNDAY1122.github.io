@@ -186,7 +186,10 @@ function sanitizeHtml(xhtml) {
     .replace(/(\sstyle\s*=\s*)("([^"]*)"|'([^']*)')/gi, (whole, pre, quoted, dq, sq) => {
       const value = dq != null ? dq : sq;
       if (/url\s*\(|expression\s*\(|javascript:/i.test(value)) return '';
-      return whole;
+      // Drop book-specified page breaks inside a chapter: they produced
+      // half-blank pages on device. Chapter boundaries (spine) still break.
+      const cleaned = value.replace(/(?:page-break-(?:before|after|inside)|break-(?:before|after|inside))\s*:[^;]+;?/gi, '');
+      return pre + quoted.charAt(0) + cleaned + quoted.charAt(0);
     });
 }
 
@@ -283,9 +286,10 @@ function coverExtension(coverPath) {
 
 // Tap direction: vertical books advance on left tap, horizontal on right.
 function tapDirection(vertical, side) {
+  // EPUB-FIX-20261228-05: left tap = next, right tap = previous,
+  // centre tap = toggle operation mode (both writing directions).
   if (side === 'center') return 0;
-  if (vertical) return side === 'left' ? 1 : -1;
-  return side === 'right' ? 1 : -1;
+  return side === 'left' ? 1 : -1;
 }
 
 // Pagination math shared with the WebView script: total content width in
@@ -311,3 +315,66 @@ function verticalStride(pageWidth, margin, fontSize, lineHeight) {
   return Math.max(1, Math.floor(usable / pitch)) * pitch;
 }
 module.exports.verticalStride = verticalStride;
+
+// --- EPUB-FIX-20261228-05 helpers ---
+// Fixed reader margins (pt): text never under Dynamic Island / status
+// indicators (top) or the permanent footer (bottom).
+const READER_MARGINS = { top: 90, bottom: 92, side: 37 };
+function linePitch(fontSize, lineHeight) {
+  return Math.max(1, (fontSize || 18) * (lineHeight || 1.8));
+}
+// Whole lines that fit in `usable` pt at this pitch (>=1).
+function linesPerPage(usable, fontSize, lineHeight) {
+  return Math.max(1, Math.floor(Math.max(0, usable) / linePitch(fontSize, lineHeight)));
+}
+// Page stride in the paging axis: an exact multiple of the line pitch,
+// never wider than the usable width, so no line is cut or repeated.
+function pageStride(screenWidth, sideMargin, fontSize, lineHeight) {
+  const usable = Math.max(linePitch(fontSize, lineHeight), screenWidth - 2 * sideMargin);
+  return linesPerPage(usable, fontSize, lineHeight) * linePitch(fontSize, lineHeight);
+}
+// Integer percent of the WHOLE book (footer), weighted by chapter length.
+function bookPercentInt(chapterLengths, chapterIndex, fractionInChapter) {
+  const p = weightedProgress(chapterLengths, chapterIndex, fractionInChapter, 1, 0);
+  return Math.max(0, Math.min(100, Math.round(p.percent)));
+}
+// Estimated whole-book pagination: chars/page is calibrated from the
+// current chapter's real page count, other chapters scale by text length.
+function estimateBookPages(chapterLengths, chapterIndex, pagesInChapter, pageInChapter) {
+  const lengths = (chapterLengths || []).map((n) => Math.max(1, n || 0));
+  const curLen = lengths[chapterIndex] || 1;
+  const charsPerPage = Math.max(1, curLen / Math.max(1, pagesInChapter || 1));
+  const pagesPerChapter = lengths.map((n) => Math.max(1, Math.round(n / charsPerPage)));
+  const total = pagesPerChapter.reduce((a, b) => a + b, 0);
+  const before = pagesPerChapter.slice(0, chapterIndex).reduce((a, b) => a + b, 0);
+  const current = Math.min(total, before + Math.min(pageInChapter || 0, pagesPerChapter[chapterIndex] - 1) + 1);
+  return { total, current, pagesPerChapter, charsPerPage };
+}
+// Map a whole-book fraction (slider / page list) to chapter + fraction.
+function locateFraction(chapterLengths, fraction) {
+  const lengths = (chapterLengths || []).map((n) => Math.max(1, n || 0));
+  const total = lengths.reduce((a, b) => a + b, 0) || 1;
+  let target = Math.min(1, Math.max(0, fraction || 0)) * total;
+  for (let i = 0; i < lengths.length; i++) {
+    if (target < lengths[i] || i === lengths.length - 1) {
+      return { chapterIndex: i, fractionInChapter: Math.min(1, target / lengths[i]) };
+    }
+    target -= lengths[i];
+  }
+  return { chapterIndex: 0, fractionInChapter: 0 };
+}
+// Slider mapping: vertical books put the start of the book at the right end.
+function sliderToFraction(value, vertical) {
+  const v = Math.min(1, Math.max(0, value || 0));
+  return vertical ? 1 - v : v;
+}
+function fractionToSlider(fraction, vertical) { return sliderToFraction(fraction, vertical); }
+module.exports.READER_MARGINS = READER_MARGINS;
+module.exports.linePitch = linePitch;
+module.exports.linesPerPage = linesPerPage;
+module.exports.pageStride = pageStride;
+module.exports.bookPercentInt = bookPercentInt;
+module.exports.estimateBookPages = estimateBookPages;
+module.exports.locateFraction = locateFraction;
+module.exports.sliderToFraction = sliderToFraction;
+module.exports.fractionToSlider = fractionToSlider;
