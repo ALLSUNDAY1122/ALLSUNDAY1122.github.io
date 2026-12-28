@@ -10,6 +10,29 @@ function decodeEntities(s) {
     .replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 }
 
+// Defensive numeric guards: slider / WebView messages can deliver NaN or
+// out-of-range values; a single bad value must never crash the reader.
+function clamp01(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(1, Math.max(0, n));
+}
+function clampIndex(i, length) {
+  const len = Math.floor(Number(length) || 0);
+  if (len <= 0) return -1;
+  const n = Math.floor(Number(i) || 0);
+  return Math.min(len - 1, Math.max(0, Number.isFinite(n) ? n : 0));
+}
+// Normalize a {index,count} page message from the WebView; null if unusable.
+function normalizePageMessage(msg) {
+  if (!msg || typeof msg !== 'object') return null;
+  const count = Math.floor(Number(msg.count));
+  const index = Math.floor(Number(msg.index));
+  if (!Number.isFinite(count) || !Number.isFinite(index) || count < 1) return null;
+  const safeCount = Math.min(count, 100000);
+  return { count: safeCount, index: Math.min(safeCount - 1, Math.max(0, index)) };
+}
+
 function attr(tag, name) {
   const m = tag.match(new RegExp(name + '\\s*=\\s*"([^"]*)"')) ||
             tag.match(new RegExp(name + "\\s*=\\s*'([^']*)'"));
@@ -71,10 +94,28 @@ function parseOpf(xml, opfPath) {
     if (idref && manifest[idref]) spine.push({ ...manifest[idref], linear: attr(m[0], 'linear') !== 'no' });
   }
   let cover = null;
-  const coverMeta = String(xml).match(/<meta[^>]*name\s*=\s*"cover"[^>]*>/);
-  if (coverMeta) { const cid = attr(coverMeta[0], 'content'); if (cid && manifest[cid]) cover = manifest[cid].path; }
+  // <meta name="cover" content="id"/> in either attribute order.
+  for (const m of String(xml).matchAll(/<meta\s[^>]*>/g)) {
+    if (attr(m[0], 'name') === 'cover') {
+      const cid = attr(m[0], 'content');
+      if (cid && manifest[cid]) { cover = manifest[cid].path; break; }
+    }
+  }
+  const items = Object.values(manifest);
+  const isImage = (i) => /^image\//.test(i.mediaType || '') ||
+    /\.(jpe?g|png|gif|webp|svg)$/i.test(i.href || '');
   if (!cover) {
-    const c = Object.values(manifest).find((i) => /(^|\s)cover-image(\s|$)/.test(i.properties));
+    const c = items.find((i) => /(^|\s)cover-image(\s|$)/.test(i.properties));
+    if (c) cover = c.path;
+  }
+  if (!cover) { // id/href literally says cover (very common in JP EPUBs)
+    const c = items.find((i) => isImage(i) && /cover/i.test(i.id + ' ' + i.href));
+    if (c) cover = c.path;
+  }
+  if (cover && !isRenderableCover(cover)) {
+    // e.g. SVG wrapper cover: prefer a raster cover-ish image if present.
+    const c = items.find((i) => isImage(i) && isRenderableCover(i.path) &&
+      /cover/i.test(i.id + ' ' + i.href));
     if (c) cover = c.path;
   }
   const nav = Object.values(manifest).find((i) => /(^|\s)nav(\s|$)/.test(i.properties));
@@ -131,13 +172,22 @@ const IMAGE_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
 // access. Covers <img src>, single-quoted attributes, srcset, and SVG
 // <image xlink:href>/<image href> wrappers (used for cover and illustration
 // pages in many Japanese EPUBs).
+const MAX_INLINE_IMAGE_BYTES = 16 * 1024 * 1024;
+const MAX_INLINE_TOTAL_BYTES = 48 * 1024 * 1024;
 function inlineImages(xhtml, chapterPath, files, encodeBase64) {
   const base = dirOf(chapterPath);
+  let inlinedBytes = 0;
   const toDataUri = (src) => {
     if (/^(data:|https?:)/.test(src)) return null;
     const p = resolvePath(base, src);
     const ext = (p.split('.').pop() || '').toLowerCase();
     if (files[p] && IMAGE_MIME[ext]) {
+      // A chapter HTML bloated with huge base64 images can kill the
+      // WebView content process on jump; skip oversized images instead.
+      const size = files[p].length || 0;
+      if (size > MAX_INLINE_IMAGE_BYTES ||
+          inlinedBytes + size > MAX_INLINE_TOTAL_BYTES) return null;
+      inlinedBytes += size;
       return `data:${IMAGE_MIME[ext]};base64,${encodeBase64(files[p])}`;
     }
     return null;
@@ -263,11 +313,12 @@ function cleanToc(toc, spinePaths) {
 // Progress weighted by chapter text length, so one page turn moves the
 // percent by a small step even when chapters differ greatly in length.
 function weightedProgress(chapterLengths, chapterIndex, fractionInChapter, pagesInChapter, pageInChapter) {
-  const lengths = (chapterLengths || []).map((n) => Math.max(1, n || 0));
+  const lengths = (chapterLengths || []).map((n) => Math.max(1, Number(n) || 0));
   const total = lengths.reduce((a, b) => a + b, 0) || 1;
-  const before = lengths.slice(0, chapterIndex).reduce((a, b) => a + b, 0);
-  const frac = Math.min(1, Math.max(0, fractionInChapter || 0));
-  const overall = (before + (lengths[chapterIndex] || 0) * frac) / total;
+  const ci = clampIndex(chapterIndex, lengths.length);
+  const before = ci > 0 ? lengths.slice(0, ci).reduce((a, b) => a + b, 0) : 0;
+  const frac = clamp01(fractionInChapter);
+  const overall = ci < 0 ? 0 : (before + lengths[ci] * frac) / total;
   const pagesLeftInChapter = Math.max(0, (pagesInChapter || 1) - (pageInChapter || 0) - 1);
   return { percent: Math.round(overall * 1000) / 10, pagesLeftInChapter };
 }
@@ -283,6 +334,12 @@ function coverExtension(coverPath) {
   const ext = (String(coverPath || '').split('.').pop() || '').toLowerCase();
   return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? ext : 'jpg';
 }
+// RN <Image> cannot render an SVG file URI (and writing SVG bytes into a
+// .jpg file renders nothing), so such covers must not be saved as-is.
+function isRenderableCover(coverPath) {
+  const ext = (String(coverPath || '').split('.').pop() || '').toLowerCase();
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
+}
 
 // Tap direction: vertical books advance on left tap, horizontal on right.
 function tapDirection(vertical, side) {
@@ -290,6 +347,22 @@ function tapDirection(vertical, side) {
   // centre tap = toggle operation mode (both writing directions).
   if (side === 'center') return 0;
   return side === 'left' ? 1 : -1;
+}
+
+// Swipe paging (2026-12-29, Kohei): tapping the far edge every page is
+// hard for a right-handed reader, so pages turn by swipe and taps only
+// toggle the menu. Vertical (right-to-left progression): swipe
+// right-to-left (dx<0) = next page, left-to-right = previous.
+// Horizontal books use the reverse mapping. Short or mostly-vertical
+// gestures are not page turns (return 0).
+const SWIPE_MIN_DX = 40;
+function swipeDirection(vertical, dx, dy) {
+  const x = Number(dx) || 0;
+  const y = Number(dy) || 0;
+  if (Math.abs(x) < SWIPE_MIN_DX) return 0;
+  if (Math.abs(x) < Math.abs(y) * 1.5) return 0;
+  if (vertical) return x < 0 ? 1 : -1;
+  return x > 0 ? 1 : -1;
 }
 
 // Pagination math shared with the WebView script: total content width in
@@ -303,7 +376,13 @@ module.exports.cleanToc = cleanToc;
 module.exports.weightedProgress = weightedProgress;
 module.exports.isImageOnlyChapter = isImageOnlyChapter;
 module.exports.coverExtension = coverExtension;
+module.exports.isRenderableCover = isRenderableCover;
+module.exports.clamp01 = clamp01;
+module.exports.clampIndex = clampIndex;
+module.exports.normalizePageMessage = normalizePageMessage;
 module.exports.tapDirection = tapDirection;
+module.exports.swipeDirection = swipeDirection;
+module.exports.SWIPE_MIN_DX = SWIPE_MIN_DX;
 module.exports.pageCountFor = pageCountFor;
 
 // Vertical pagination stride: whole lines per page, so a page boundary
@@ -321,7 +400,9 @@ module.exports.verticalStride = verticalStride;
 // indicators (top) or the permanent footer (bottom).
 const READER_MARGINS = { top: 90, bottom: 92, side: 37 };
 function linePitch(fontSize, lineHeight) {
-  return Math.max(1, (fontSize || 18) * (lineHeight || 1.8));
+  const fs = Number.isFinite(Number(fontSize)) && Number(fontSize) > 0 ? Number(fontSize) : 18;
+  const lh = Number.isFinite(Number(lineHeight)) && Number(lineHeight) > 0 ? Number(lineHeight) : 1.8;
+  return Math.max(1, fs * lh);
 }
 // Whole lines that fit in `usable` pt at this pitch (>=1).
 function linesPerPage(usable, fontSize, lineHeight) {
@@ -341,23 +422,36 @@ function bookPercentInt(chapterLengths, chapterIndex, fractionInChapter) {
 // Estimated whole-book pagination: chars/page is calibrated from the
 // current chapter's real page count, other chapters scale by text length.
 function estimateBookPages(chapterLengths, chapterIndex, pagesInChapter, pageInChapter) {
-  const lengths = (chapterLengths || []).map((n) => Math.max(1, n || 0));
-  const curLen = lengths[chapterIndex] || 1;
-  const charsPerPage = Math.max(1, curLen / Math.max(1, pagesInChapter || 1));
+  const lengths = (chapterLengths || []).map((n) => Math.max(1, Number(n) || 0));
+  if (!lengths.length) return { total: 1, current: 1, pagesPerChapter: [], charsPerPage: 1 };
+  const ci = clampIndex(chapterIndex, lengths.length);
+  const curLen = lengths[ci] || 1;
+  const pages = Math.max(1, Math.floor(Number(pagesInChapter)) || 1);
+  const charsPerPage = Math.max(1, curLen / pages);
   const pagesPerChapter = lengths.map((n) => Math.max(1, Math.round(n / charsPerPage)));
-  const total = pagesPerChapter.reduce((a, b) => a + b, 0);
-  const before = pagesPerChapter.slice(0, chapterIndex).reduce((a, b) => a + b, 0);
-  const current = Math.min(total, before + Math.min(pageInChapter || 0, pagesPerChapter[chapterIndex] - 1) + 1);
+  const total = Math.max(1, pagesPerChapter.reduce((a, b) => a + b, 0));
+  const before = pagesPerChapter.slice(0, ci).reduce((a, b) => a + b, 0);
+  const pageIn = Math.min(Math.max(0, Math.floor(Number(pageInChapter)) || 0),
+    pagesPerChapter[ci] - 1);
+  const current = Math.min(total, Math.max(1, before + pageIn + 1));
   return { total, current, pagesPerChapter, charsPerPage };
+}
+// Consistent slider-bubble display: page and % from the same fraction.
+function scrubDisplay(totalPages, fraction) {
+  const total = Math.max(1, Math.floor(Number(totalPages)) || 1);
+  const f = clamp01(fraction);
+  return { page: Math.min(total, Math.max(1, Math.round(f * total) || 1)),
+    percent: Math.round(f * 100), total };
 }
 // Map a whole-book fraction (slider / page list) to chapter + fraction.
 function locateFraction(chapterLengths, fraction) {
-  const lengths = (chapterLengths || []).map((n) => Math.max(1, n || 0));
+  const lengths = (chapterLengths || []).map((n) => Math.max(1, Number(n) || 0));
+  if (!lengths.length) return { chapterIndex: 0, fractionInChapter: 0 };
   const total = lengths.reduce((a, b) => a + b, 0) || 1;
-  let target = Math.min(1, Math.max(0, fraction || 0)) * total;
+  let target = clamp01(fraction) * total;
   for (let i = 0; i < lengths.length; i++) {
     if (target < lengths[i] || i === lengths.length - 1) {
-      return { chapterIndex: i, fractionInChapter: Math.min(1, target / lengths[i]) };
+      return { chapterIndex: i, fractionInChapter: clamp01(target / lengths[i]) };
     }
     target -= lengths[i];
   }
@@ -365,7 +459,7 @@ function locateFraction(chapterLengths, fraction) {
 }
 // Slider mapping: vertical books put the start of the book at the right end.
 function sliderToFraction(value, vertical) {
-  const v = Math.min(1, Math.max(0, value || 0));
+  const v = clamp01(value);
   return vertical ? 1 - v : v;
 }
 function fractionToSlider(fraction, vertical) { return sliderToFraction(fraction, vertical); }
@@ -378,6 +472,7 @@ module.exports.estimateBookPages = estimateBookPages;
 module.exports.locateFraction = locateFraction;
 module.exports.sliderToFraction = sliderToFraction;
 module.exports.fractionToSlider = fractionToSlider;
+module.exports.scrubDisplay = scrubDisplay;
 
 // --- EPUB-FIX-20261228-05-RESUME P0-A core (pure, testable) ---
 // Canonical position: exactly one kind. {v:2, bookId, spineId, offset, kind}
@@ -400,30 +495,37 @@ function isCanonicalPosition(p) {
 }
 // chapters: [{id(spineId), text|xhtml, imageOnly}] in spine order.
 function positionToFraction(chapters, pos) {
-  const lens = chapters.map((c) => Math.max(1, charCount(c.text != null ? c.text : c.xhtml)));
+  if (!Array.isArray(chapters) || !chapters.length || !pos ||
+      typeof pos.spineId !== 'string') return null;
+  const lens = chapters.map((c) => Math.max(1, charCount(c && (c.text != null ? c.text : c.xhtml))));
   const i = chapters.findIndex((c) => String(c.id) === String(pos.spineId));
   if (i < 0) return null;
   const total = lens.reduce((a, b) => a + b, 0);
   const before = lens.slice(0, i).reduce((a, b) => a + b, 0);
-  const within = pos.kind === 'image' ? 0 : Math.min(pos.offset, lens[i]);
+  const offset = Number.isFinite(Number(pos.offset)) ? Math.max(0, Number(pos.offset)) : 0;
+  const within = pos.kind === 'image' ? 0 : Math.min(offset, lens[i]);
   return { chapterIndex: i, fractionInChapter: within / lens[i],
     bookFraction: (before + within) / total, lengths: lens };
 }
 function fractionToPosition(bookId, chapters, chapterIndex, fractionInChapter) {
-  const c = chapters[chapterIndex];
+  if (!Array.isArray(chapters) || !chapters.length) return null;
+  const c = chapters[clampIndex(chapterIndex, chapters.length)];
   if (!c) return null;
   const len = charCount(c.text != null ? c.text : c.xhtml);
   const image = !!c.imageOnly;
   return makePosition(bookId, c.id, image ? 0 : Math.floor(
-    Math.min(1, Math.max(0, fractionInChapter || 0)) * len), image ? 'image' : 'text');
+    clamp01(fractionInChapter) * len), image ? 'image' : 'text');
 }
 // Footer: left "この章 n/m画面", right whole-book % by char ratio.
 // Final screen of the book is exactly 100% (exception); before that, cap 99.
 function footerInfo(chapters, pos, pageInChapter, pagesInChapter) {
   const loc = positionToFraction(chapters, pos);
-  const n = Math.max(1, (pageInChapter || 0) + 1);
-  const m = Math.max(n, pagesInChapter || 1);
-  const isLastChapter = loc && loc.chapterIndex === chapters.length - 1;
+  const safe = normalizePageMessage({ index: pageInChapter, count: pagesInChapter }) ||
+    { index: 0, count: 1 };
+  const n = safe.index + 1;
+  const m = safe.count;
+  const isLastChapter = loc && Array.isArray(chapters) &&
+    loc.chapterIndex === chapters.length - 1;
   const isFinalScreen = !!isLastChapter && n >= m;
   let percent = loc ? Math.floor(loc.bookFraction * 100) : 0;
   if (isFinalScreen) percent = 100; else percent = Math.min(99, percent);
@@ -472,6 +574,18 @@ function applyTaps(start, dirs, min, max) {
   return pos;
 }
 function transitionMs(reduceMotion) { return reduceMotion ? 0 : 180; }
+// Fixed-layout page: extract the page image markup (img or svg wrapper)
+// so the page can be shown as one fitted image instead of rejecting
+// the whole book. Returns null when the page has no image.
+function extractFixedPageImage(xhtml) {
+  const s = String(xhtml || '');
+  const svg = s.match(/<svg\b[\s\S]*?<\/svg\s*>/i);
+  if (svg && /<(image|img)\b/i.test(svg[0])) return svg[0];
+  const img = s.match(/<img\b[^>]*>/i);
+  if (img) return img[0];
+  if (svg) return svg[0];
+  return null;
+}
 // Store migration: keep legacy data untouched under legacyV1, add version +
 // migration flag, convert positions/bookmarks individually. Exact restore
 // when legacy charOffset/text anchor exists; otherwise approximate (counted).
@@ -510,7 +624,8 @@ function migrateStore(store, chaptersByBook) {
 }
 Object.assign(module.exports, { POSITION_VERSION, countText, charCount, makePosition,
   isCanonicalPosition, positionToFraction, fractionToPosition, footerInfo,
-  verifyPageRanges, verifyRenderedPages, isFixedLayout, applyTaps, transitionMs, migrateStore });
+  verifyPageRanges, verifyRenderedPages, isFixedLayout, applyTaps, transitionMs, migrateStore,
+  extractFixedPageImage });
 // Start-side margin fixed; remainder absorbed on the end side so the text
 // block is an exact multiple of line pitch. Vertical: start=right.
 // safe = {left,right,top,bottom} safe-area insets; start side never shrinks
