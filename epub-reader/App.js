@@ -81,6 +81,16 @@ export default function App() {
   const webRef = useRef(null);
   const autoTimer = useRef(null);
   const pendingFragment = useRef(null);
+  const pendingSearch = useRef(null);
+  const [chrome, setChrome] = useState(true);
+  const [failedCovers, setFailedCovers] = useState({});
+  const [flash, setFlash] = useState(null);
+  const chromeTimer = useRef(null);
+  const showChrome = useCallback(() => {
+    setChrome(true);
+    if (chromeTimer.current) clearTimeout(chromeTimer.current);
+    chromeTimer.current = setTimeout(() => setChrome(false), 4000);
+  }, []);
 
   useEffect(() => { loadStore().then(setStore); }, []);
   const save = useCallback((next) => {
@@ -113,7 +123,7 @@ export default function App() {
       await FileSystem.copyAsync({ from: asset.uri, to: BOOKS_DIR + id + '/book.epub' });
       let coverUri = null;
       if (opf.cover && files[opf.cover]) {
-        coverUri = BOOKS_DIR + id + '/cover.img';
+        coverUri = BOOKS_DIR + id + '/cover.' + epub.coverExtension(opf.cover);
         await FileSystem.writeAsStringAsync(coverUri, bytesToBase64(files[opf.cover]),
           { encoding: FileSystem.EncodingType.Base64 });
       }
@@ -159,6 +169,17 @@ export default function App() {
       let toc = [];
       if (opf.navPath && text(opf.navPath)) toc = epub.parseNavToc(text(opf.navPath), opf.navPath);
       else if (opf.ncxPath && text(opf.ncxPath)) toc = epub.parseNcxToc(text(opf.ncxPath), opf.ncxPath);
+      toc = epub.cleanToc(toc, chapters.map((c) => c.path));
+      // Backfill bookshelf cover for books imported by older builds
+      // (cover.img without a real extension did not render on iOS).
+      if (opf.cover && files[opf.cover] &&
+          (!meta.coverUri || /cover\.img$/.test(meta.coverUri))) {
+        const coverUri = BOOKS_DIR + meta.id + '/cover.' + epub.coverExtension(opf.cover);
+        await FileSystem.writeAsStringAsync(coverUri, bytesToBase64(files[opf.cover]),
+          { encoding: FileSystem.EncodingType.Base64 }).catch(() => {});
+        save({ ...store, books: (store.books || []).map((b) =>
+          b.id === meta.id ? { ...b, coverUri } : b) });
+      }
       // Vertical detection must look at all chapters: cover/title pages are
       // horizontal even in vertical books.
       const vertical = epub.isVertical(opf, chapters.map((c) => c.xhtml));
@@ -170,72 +191,133 @@ export default function App() {
       setBook({ meta, chapters, toc, vertical });
       setChapterIndex(Math.min(pos.chapterIndex || 0, chapters.length - 1));
       setPage({ index: pos.pageIndex || 0, count: 1 });
+      showChrome();
     } catch (e) {
       Alert.alert('本を開けませんでした', String(e && e.message || e));
     }
-  }, [store]);
+  }, [store, showChrome]);
 
   const chapter = book ? book.chapters[chapterIndex] : null;
-  const prog = book ? epub.progress(chapterIndex, book.chapters.length,
-    page.count > 0 ? page.index / page.count : 0, page.count, page.index) : { percent: 0, pagesLeftInChapter: 0 };
+  const prog = book ? epub.weightedProgress(
+    book.chapters.map((c) => c.text.length), chapterIndex,
+    page.count > 0 ? page.index / page.count : 0, page.count, page.index)
+    : { percent: 0, pagesLeftInChapter: 0 };
 
   const readerHtml = useMemo(() => {
     if (!book || !chapter) return '';
     const rawBody = (chapter.xhtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || chapter.xhtml;
     const body = epub.sanitizeHtml(rawBody);
-    const vertical = book.vertical;
+    const imageOnly = epub.isImageOnlyChapter(chapter.xhtml);
+    const vertical = book.vertical && !imageOnly;
+    const m = settings.margin;
+    const chapterHighlights = ((store && store.highlights) || {})[book.meta.id] || [];
+    const hlTexts = chapterHighlights.filter((h) => h.chapterIndex === chapterIndex && h.text)
+      .map((h) => h.text);
+    // Pagination (fixed 2026-12-28): page axis is always the screen WIDTH.
+    // Horizontal: CSS columns of width (100vw-2m) with gap 2m, stride 100vw.
+    // Vertical (vertical-rl): lines are columns flowing right->left inside a
+    // height:100% box anchored to the right edge; next page translates +100vw.
+    // The old code used innerHeight/scrollHeight for vertical, which is
+    // always exactly one page, so long chapters were clipped.
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-html,body{margin:0;padding:0;background:${theme.bg};color:${theme.fg};}
+html,body{margin:0;padding:0;background:${theme.bg};color:${theme.fg};height:100%;}
 #wrap{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden;}
-#content{height:100%;box-sizing:border-box;padding:${settings.margin}px;
+#content{position:absolute;top:0;height:100%;box-sizing:border-box;padding:${m}px;
  font-family:${FONTS[settings.fontIndex].css};font-size:${settings.fontSize}px;
  line-height:${settings.lineHeight};
- ${vertical
-   ? 'writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;column-gap:0;'
-   : 'writing-mode:horizontal-tb;column-gap:0;'}
+ ${imageOnly
+   ? 'left:0;right:0;display:flex;align-items:center;justify-content:center;writing-mode:horizontal-tb;'
+   : vertical
+   ? 'right:0;width:max-content;min-width:100vw;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;'
+   : `left:0;width:max-content;min-width:100vw;writing-mode:horizontal-tb;column-width:calc(100vw - ${2 * m}px);column-gap:${2 * m}px;column-fill:auto;`}
 }
-#content img{max-width:100%;max-height:90%;}
+#content p,#content div,#content span,#content li,#content td,#content th,#content blockquote,#content a,#content em,#content strong,#content ruby,#content section,#content article{
+ font-size:1em !important;line-height:${settings.lineHeight} !important;}
+#content h1{font-size:1.6em !important;} #content h2{font-size:1.4em !important;}
+#content h3{font-size:1.2em !important;} #content h4,#content h5,#content h6{font-size:1.05em !important;}
+#content p{margin:0;margin-block-end:0.8em;text-indent:1em;}
+#content img,#content svg{max-width:calc(100vw - ${2 * m}px);max-height:calc(100vh - ${2 * m}px);
+ width:auto;height:auto;object-fit:contain;}
+#content svg image{width:100%;height:100%;}
+${imageOnly ? '#content svg{width:calc(100vw - ' + (2*m) + 'px);height:calc(100vh - ' + (2*m) + 'px);}' : ''}
 ruby rt{font-size:0.5em;}
 mark{background:#ffe58a;color:#1a1a1a;}
 </style></head><body><div id="wrap"><div id="content">${body}</div></div>
 <script>
 var vertical=${vertical ? 'true' : 'false'};
 var pageIndex=${page.index};
-function pageSize(){return vertical?window.innerHeight:window.innerWidth;}
+var highlights=${JSON.stringify(hlTexts)};
+function pageWidth(){return window.innerWidth;}
+var marginPx=${m};
+function stride(){
+  if(!vertical)return pageWidth();
+  var pitch=Math.max(1,${settings.fontSize}*${settings.lineHeight});
+  var usable=Math.max(pitch,pageWidth()-2*marginPx);
+  return Math.max(1,Math.floor(usable/pitch))*pitch;
+}
 function pageCount(){
   var c=document.getElementById('content');
-  var total=vertical?c.scrollHeight:c.scrollWidth;
-  return Math.max(1,Math.round(total/pageSize()));
-}
-function layout(){
-  var c=document.getElementById('content');
-  if(vertical){c.style.columnWidth=window.innerHeight+'px';}
-  else{c.style.columnWidth=window.innerWidth+'px';}
-  go(pageIndex,false);
+  if(vertical){
+    var textWidth=Math.max(0,c.offsetWidth-2*marginPx);
+    return Math.max(1,Math.ceil((textWidth-1)/stride()));
+  }
+  return Math.max(1,Math.ceil((c.scrollWidth-1)/pageWidth()));
 }
 function go(i,notify){
   var n=pageCount();
   pageIndex=Math.max(0,Math.min(i,n-1));
   var c=document.getElementById('content');
-  var offset=pageIndex*pageSize();
-  c.style.transform=vertical?('translateY('+offset+'px)'):('translateX('+(-offset)+'px)');
+  var offset=pageIndex*stride();
   c.style.transition='transform 0.25s ease';
+  c.style.transform=vertical?('translateX('+offset+'px)'):('translateX('+(-offset)+'px)');
   if(notify!==false&&window.ReactNativeWebView){
     window.ReactNativeWebView.postMessage(JSON.stringify({type:'page',index:pageIndex,count:n}));
   }
 }
+function layout(){go(pageIndex);}
 window.__next=function(){go(pageIndex+1);};
 window.__prev=function(){go(pageIndex-1);};
 window.__go=function(i){go(i);};
+function pageOfRect(er){
+  var c=document.getElementById('content');
+  var cr=c.getBoundingClientRect();
+  var offset=vertical?(cr.right-er.right):(er.left-cr.left);
+  return Math.max(0,Math.floor(offset/stride()));
+}
 window.__goToId=function(id){
   var el=document.getElementById(id);
-  if(!el)return;
-  var c=document.getElementById('content');
-  var cr=c.getBoundingClientRect(), er=el.getBoundingClientRect();
-  var offset=vertical?(er.top-cr.top):(er.left-cr.left);
-  go(Math.max(0,Math.floor(offset/pageSize())));
+  if(el)go(pageOfRect(el.getBoundingClientRect()));
+};
+function findText(t){
+  var walker=document.createTreeWalker(document.getElementById('content'),NodeFilter.SHOW_TEXT);
+  var node;
+  while((node=walker.nextNode())){
+    var i=node.nodeValue.indexOf(t);
+    if(i>=0)return {node:node,index:i};
+  }
+  return null;
+}
+window.__goToText=function(t){
+  var hit=findText(t);
+  if(!hit)return;
+  var range=document.createRange();
+  range.setStart(hit.node,hit.index);
+  range.setEnd(hit.node,hit.index+t.length);
+  go(pageOfRect(range.getBoundingClientRect()));
+};
+window.__highlight=function(t){
+  var hit=findText(t);
+  if(!hit)return;
+  try{
+    var range=document.createRange();
+    range.setStart(hit.node,hit.index);
+    range.setEnd(hit.node,hit.index+t.length);
+    var mark=document.createElement('mark');
+    range.surroundContents(mark);
+  }catch(e){}
+  layout();
 };
 document.addEventListener('selectionchange',function(){
   var s=String(window.getSelection()||'').trim();
@@ -246,8 +328,6 @@ document.addEventListener('selectionchange',function(){
 document.addEventListener('click',function(e){
   var a=e.target&&e.target.closest?e.target.closest('a'):null;
   if(a&&a.getAttribute('href')){
-    // In-book links (footnotes, TOC pages) must not navigate the WebView
-    // to a relative file that does not exist outside the EPUB.
     e.preventDefault();
     if(window.ReactNativeWebView){
       window.ReactNativeWebView.postMessage(JSON.stringify({type:'link',href:a.getAttribute('href')}));
@@ -256,15 +336,28 @@ document.addEventListener('click',function(e){
   }
   if(e.target&&e.target.tagName==='IMG'&&window.ReactNativeWebView){
     window.ReactNativeWebView.postMessage(JSON.stringify({type:'image',src:e.target.src}));
+    return;
+  }
+  if(String(window.getSelection()||'').trim())return;
+  if(window.ReactNativeWebView){
+    var x=e.clientX/window.innerWidth;
+    var side=x<0.3?'left':(x>0.7?'right':'center');
+    window.ReactNativeWebView.postMessage(JSON.stringify({type:'tap',side:side}));
   }
 });
 window.addEventListener('resize',layout);
-setTimeout(layout,50);
+setTimeout(function(){
+  highlights.forEach(function(t){window.__highlight(t);});
+  layout();
+},60);
 </script></body></html>`;
-  }, [book, chapter, settings, theme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, chapter, chapterIndex, settings, theme]);
 
   const turn = useCallback((dir) => {
     if (!book) return;
+    setFlash(dir > 0 ? (book.vertical ? '◀' : '▶') : (book.vertical ? '▶' : '◀'));
+    setTimeout(() => setFlash(null), 350);
     const nextPage = page.index + dir;
     if (nextPage >= page.count && chapterIndex < book.chapters.length - 1) {
       setChapterIndex(chapterIndex + 1); setPage({ index: 0, count: 1 });
@@ -299,6 +392,19 @@ setTimeout(layout,50);
     return () => clearTimeout(t);
   }, [book, chapterIndex]);
 
+  useEffect(() => {
+    if (!book || !pendingSearch.current) return;
+    const q = pendingSearch.current;
+    pendingSearch.current = null;
+    const t = setTimeout(() => {
+      if (webRef.current) {
+        webRef.current.injectJavaScript(
+          `window.__goToText(${JSON.stringify(q)});true;`);
+      }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [book, chapterIndex]);
+
   const onMessage = useCallback((event) => {
     let msg;
     try { msg = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
@@ -309,6 +415,10 @@ setTimeout(layout,50);
         save({ ...store, positions: { ...(store.positions || {}),
           [book.meta.id]: { chapterIndex, pageIndex: index } } });
       }
+    } else if (msg.type === 'tap' && book) {
+      const dir = epub.tapDirection(book.vertical, msg.side);
+      if (dir === 0) { if (chrome) setChrome(false); else showChrome(); }
+      else turn(dir);
     } else if (msg.type === 'selection') {
       setSelection(msg.text); setPanel('selection');
     } else if (msg.type === 'image') {
@@ -329,7 +439,7 @@ setTimeout(layout,50);
         setPage({ index: 0, count: 1 });
       }
     }
-  }, [book, store, chapterIndex, chapter, save]);
+  }, [book, store, chapterIndex, chapter, save, chrome, showChrome, turn]);
 
   if (!store) return <View style={styles.center}><Text>読み込み中…</Text></View>;
 
@@ -346,9 +456,10 @@ setTimeout(layout,50);
           ListEmptyComponent={<Text style={styles.empty}>まだ本がありません。EPUBを取り込んでください。</Text>}
           renderItem={({ item }) => (
             <TouchableOpacity style={styles.bookRow} onPress={() => openBook(item)}>
-              {item.coverUri
-                ? <Image source={{ uri: item.coverUri }} style={styles.cover} />
-                : <View style={[styles.cover, styles.coverFallback]}><Text style={styles.coverText}>EPUB</Text></View>}
+              {item.coverUri && !failedCovers[item.id]
+                ? <Image source={{ uri: item.coverUri }} style={styles.cover}
+                    onError={() => setFailedCovers((f) => ({ ...f, [item.id]: true }))} />
+                : <View style={[styles.cover, styles.coverFallback]}><Text style={styles.coverText} numberOfLines={4}>{item.title}</Text></View>}
               <View style={{ flex: 1 }}>
                 <Text style={styles.bookTitle}>{item.title}</Text>
                 <Text style={styles.bookAuthor}>{item.creator}</Text>
@@ -367,6 +478,10 @@ setTimeout(layout,50);
       text: kind === 'highlight' ? selection : '', note: '' };
     const key = kind === 'highlight' ? 'highlights' : 'bookmarks';
     save({ ...store, [key]: { ...(store[key] || {}), [book.meta.id]: [...(store[key]?.[book.meta.id] || []), entry] } });
+    if (kind === 'highlight' && selection && webRef.current) {
+      webRef.current.injectJavaScript(
+        `window.__highlight(${JSON.stringify(selection)});true;`);
+    }
     setPanel(null);
   };
   const jumpToChapterPath = (path, fragment) => {
@@ -384,14 +499,7 @@ setTimeout(layout,50);
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg }]}>
-      <View style={styles.readerBar}>
-        <TouchableOpacity style={styles.barButton} onPress={() => setBook(null)}>
-          <Text style={styles.barText}>本棚</Text></TouchableOpacity>
-        <Text style={[styles.progressText, { color: theme.fg }]} numberOfLines={1}>
-          {book.meta.title}　{prog.percent}%・章の残り{prog.pagesLeftInChapter}ページ
-        </Text>
-      </View>
+    <View style={[styles.readerScreen, { backgroundColor: theme.bg }]}>
       <View style={{ flex: 1 }}>
         <WebView ref={webRef} originWhitelist={['about:*', 'data:*']}
           source={{ html: readerHtml }}
@@ -400,23 +508,35 @@ setTimeout(layout,50);
           allowFileAccess={false} allowUniversalAccessFromFileURLs={false}
           onShouldStartLoadWithRequest={(req) =>
             req.url.startsWith('about:') || req.url.startsWith('data:')} />
-        <TouchableOpacity style={[styles.tapZone, { left: 0 }]}
-          onPress={() => turn(book.vertical ? 1 : -1)} />
-        <TouchableOpacity style={[styles.tapZone, { right: 0 }]}
-          onPress={() => turn(book.vertical ? -1 : 1)} />
-      </View>
-      <View style={styles.readerBar}>
-        {[['目次', 'toc'], ['表示', 'settings'], ['しおり', 'marks'], ['検索', 'search']].map(([label, key]) => (
-          <TouchableOpacity key={key} style={styles.barButton} onPress={() => setPanel(key)}>
-            <Text style={styles.barText}>{label}</Text></TouchableOpacity>
-        ))}
-        <TouchableOpacity style={styles.barButton} onPress={() => addMark('bookmark')}>
-          <Text style={styles.barText}>＋しおり</Text></TouchableOpacity>
+        {flash && (
+          <View style={styles.flash} pointerEvents="none">
+            <Text style={styles.flashText}>{flash}</Text>
+          </View>
+        )}
+        {chrome && (
+          <View style={[styles.chromeTop, { backgroundColor: theme.bg }]}>
+            <TouchableOpacity style={styles.barButton} onPress={() => setBook(null)}>
+              <Text style={styles.barText}>本棚</Text></TouchableOpacity>
+            <Text style={[styles.progressText, { color: theme.fg }]} numberOfLines={1}>
+              {book.meta.title}　{prog.percent}%・章の残り{prog.pagesLeftInChapter}ページ（{page.index + 1}/{page.count}）
+            </Text>
+          </View>
+        )}
+        {chrome && (
+          <View style={[styles.chromeBottom, { backgroundColor: theme.bg }]}>
+            {[['目次', 'toc'], ['表示', 'settings'], ['しおり', 'marks'], ['検索', 'search']].map(([label, key]) => (
+              <TouchableOpacity key={key} style={styles.barButton} onPress={() => setPanel(key)}>
+                <Text style={styles.barText}>{label}</Text></TouchableOpacity>
+            ))}
+            <TouchableOpacity style={styles.barButton} onPress={() => addMark('bookmark')}>
+              <Text style={styles.barText}>＋しおり</Text></TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <Modal visible={!!panel} animationType="slide" onRequestClose={() => setPanel(null)}>
         <View style={styles.screen}>
-          <TouchableOpacity style={styles.bigButton} onPress={() => setPanel(null)}>
+          <TouchableOpacity style={styles.bigButton} onPress={() => { setPanel(null); showChrome(); }}>
             <Text style={styles.bigButtonText}>閉じる</Text></TouchableOpacity>
           {panel === 'toc' && (
             <FlatList data={book.toc} keyExtractor={(t, i) => String(i)}
@@ -462,7 +582,12 @@ setTimeout(layout,50);
               <Text style={styles.label}>しおり</Text>
               {marks.map((m, i) => (
                 <TouchableOpacity key={'b' + i} style={styles.bookRow} onPress={() => {
-                  setChapterIndex(m.chapterIndex); setPage({ index: m.pageIndex, count: 1 }); setPanel(null);
+                  setPanel(null); showChrome();
+                  if (m.chapterIndex === chapterIndex && webRef.current) {
+                    webRef.current.injectJavaScript(`window.__go(${m.pageIndex});true;`);
+                  } else {
+                    setChapterIndex(m.chapterIndex); setPage({ index: m.pageIndex, count: 1 });
+                  }
                 }}><Text style={styles.bookTitle}>章{m.chapterIndex + 1}・ページ{m.pageIndex + 1}</Text></TouchableOpacity>))}
               <Text style={styles.label}>ハイライト・メモ</Text>
               {highlights.map((h, i) => (
@@ -488,7 +613,12 @@ setTimeout(layout,50);
               <FlatList data={results} keyExtractor={(r, i) => String(i)}
                 renderItem={({ item }) => (
                   <TouchableOpacity style={styles.bookRow} onPress={() => {
+                    pendingSearch.current = query;
                     setChapterIndex(item.chapterIndex); setPage({ index: 0, count: 1 }); setPanel(null);
+                    if (item.chapterIndex === chapterIndex && webRef.current) {
+                      webRef.current.injectJavaScript(
+                        `window.__goToText(${JSON.stringify(query)});true;`);
+                    }
                   }}><Text>章{item.chapterIndex + 1}：{item.snippet}</Text></TouchableOpacity>)} />
             </View>
           )}
@@ -536,7 +666,15 @@ const styles = StyleSheet.create({
     borderRadius: 10, marginRight: 8 },
   barText: { fontSize: 17, fontWeight: 'bold' },
   progressText: { flex: 1, fontSize: 15 },
-  tapZone: { position: 'absolute', top: 0, bottom: 0, width: Dimensions.get('window').width * 0.22 },
+  tapZone: { position: 'absolute', top: 0, bottom: 0, width: '30%', zIndex: 2 },
+  centerZone: { position: 'absolute', top: 0, bottom: 0, left: '30%', right: '30%', zIndex: 2 },
+  readerScreen: { flex: 1 },
+  chromeTop: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3,
+    flexDirection: 'row', alignItems: 'center', paddingTop: 52, paddingHorizontal: 12, paddingBottom: 8 },
+  chromeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 3,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10 },
+  flash: { position: 'absolute', top: '45%', left: 0, right: 0, zIndex: 4, alignItems: 'center' },
+  flashText: { fontSize: 44, color: 'rgba(128,128,128,0.55)', fontWeight: 'bold' },
   label: { fontSize: 18, fontWeight: 'bold', marginTop: 20, marginBottom: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: { paddingVertical: 14, paddingHorizontal: 20, backgroundColor: '#eee',
