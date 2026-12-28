@@ -98,6 +98,7 @@ export default function App() {
   const pendingSearch = useRef(null);
   const pendingFraction = useRef(null); // fraction in chapter after (re)layout
   const initialPage = useRef(0);
+  const lastSavedPage = useRef(''); // dedupe page saves (reload-loop guard)
 
   useEffect(() => { loadStore().then(setStore); }, []);
   const stateRef = useRef({});
@@ -114,7 +115,10 @@ export default function App() {
     });
     return () => sub.remove();
   }, []);
+  const storeRef = useRef(null);
+  storeRef.current = store;
   const save = useCallback((next) => {
+    storeRef.current = next;
     setStore(next);
     AsyncStorage.setItem(STORE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
@@ -141,7 +145,7 @@ export default function App() {
       await FileSystem.makeDirectoryAsync(BOOKS_DIR + id, { intermediates: true });
       await FileSystem.copyAsync({ from: uri, to: BOOKS_DIR + id + '/book.epub' });
       let coverUri = null;
-      if (opf.cover && files[opf.cover]) {
+      if (opf.cover && files[opf.cover] && epub.isRenderableCover(opf.cover)) {
         coverUri = BOOKS_DIR + id + '/cover.' + epub.coverExtension(opf.cover);
         await FileSystem.writeAsStringAsync(coverUri, bytesToBase64(files[opf.cover]),
           { encoding: FileSystem.EncodingType.Base64 });
@@ -175,26 +179,45 @@ export default function App() {
       const text = (p) => (files[p] ? strFromU8(files[p]) : null);
       const opfPath = epub.parseContainer(text('META-INF/container.xml'));
       const opf = epub.parseOpf(text(opfPath), opfPath);
-      if (epub.isFixedLayout(text(opfPath))) {
-        Alert.alert('固定レイアウトEPUB', 'この本は固定レイアウト形式のため、このリーダーでは対応していません。本棚に戻ります。');
-        return;
-      }
+      // Fixed-layout books open as image pages (one fitted page image
+      // per spine document) instead of being rejected.
+      const fixedLayout = epub.isFixedLayout(text(opfPath));
       const chapters = opf.spine.filter((s) => s.linear).map((s) => {
         const xhtml = text(s.path) || '';
-        return { id: s.id, path: s.path, xhtml, text: epub.stripHtml(xhtml), imageOnly: epub.isImageOnlyChapter(xhtml) };
+        const fixedImage = fixedLayout ? epub.extractFixedPageImage(xhtml) : null;
+        return { id: s.id, path: s.path, xhtml, text: epub.stripHtml(xhtml),
+          imageOnly: fixedLayout ? !!fixedImage : epub.isImageOnlyChapter(xhtml),
+          fixedImage };
       });
+      if (!chapters.length) throw new Error('本文（spine）が空のEPUBです');
       let toc = [];
       if (opf.navPath && text(opf.navPath)) toc = epub.parseNavToc(text(opf.navPath), opf.navPath);
       else if (opf.ncxPath && text(opf.ncxPath)) toc = epub.parseNcxToc(text(opf.ncxPath), opf.ncxPath);
       toc = epub.cleanToc(toc, chapters.map((c) => c.path));
-      if (opf.cover && files[opf.cover] && (!meta.coverUri || /cover\.img$/.test(meta.coverUri))) {
-        const coverUri = BOOKS_DIR + meta.id + '/cover.' + epub.coverExtension(opf.cover);
-        await FileSystem.writeAsStringAsync(coverUri, bytesToBase64(files[opf.cover]),
-          { encoding: FileSystem.EncodingType.Base64 }).catch(() => {});
-        save({ ...store, books: (store.books || []).map((b) => b.id === meta.id ? { ...b, coverUri } : b) });
+      if (opf.cover && files[opf.cover] && epub.isRenderableCover(opf.cover)) {
+        let coverOk = false;
+        if (meta.coverUri && epub.isRenderableCover(meta.coverUri) &&
+            !store.failedCovers?.[meta.id]) {
+          const info = await FileSystem.getInfoAsync(meta.coverUri).catch(() => null);
+          coverOk = !!(info && info.exists && info.size > 0);
+        }
+        if (!coverOk) {
+          const coverUri = BOOKS_DIR + meta.id + '/cover.' + epub.coverExtension(opf.cover);
+          await FileSystem.writeAsStringAsync(coverUri, bytesToBase64(files[opf.cover]),
+            { encoding: FileSystem.EncodingType.Base64 }).catch(() => {});
+          const failedCovers = { ...(store.failedCovers || {}) };
+          delete failedCovers[meta.id];
+          save({ ...store, failedCovers,
+            books: (store.books || []).map((b) => b.id === meta.id ? { ...b, coverUri } : b) });
+        }
       }
-      const vertical = epub.isVertical(opf, chapters.map((c) => c.xhtml));
-      chapters.forEach((ch) => { ch.xhtml = epub.inlineImages(ch.xhtml, ch.path, files, bytesToBase64); });
+      const vertical = fixedLayout ? false
+        : epub.isVertical(opf, chapters.map((c) => c.xhtml));
+      chapters.forEach((ch) => {
+        ch.xhtml = epub.inlineImages(ch.xhtml, ch.path, files, bytesToBase64);
+        if (ch.fixedImage) ch.fixedImage =
+          epub.inlineImages(ch.fixedImage, ch.path, files, bytesToBase64);
+      });
       // P0-A: migrate legacy store once (legacy kept under legacyV1),
       // restore from the single canonical position.
       const mig = epub.migrateStore(store, { [meta.id]: chapters });
@@ -204,46 +227,62 @@ export default function App() {
         ? epub.positionToFraction(chapters, pos) : null;
       initialPage.current = 0;
       pendingFraction.current = loc ? loc.fractionInChapter : null;
-      setBook({ meta, chapters, toc, vertical });
+      lastSavedPage.current = '';
+      setBook({ meta, chapters, toc, vertical, fixedLayout });
       setChapterIndex(loc ? loc.chapterIndex : 0);
       setPage({ index: 0, count: 1 });
       setMode(false); setPanel(null); setReturnPos(null);
     } catch (e) { Alert.alert('本を開けませんでした', String((e && e.message) || e)); }
   }, [store, save]);
 
-  const chapter = book ? book.chapters[chapterIndex] : null;
-  const lengths = book ? book.chapters.map((c) => c.text.length) : [];
+  const safeChapterIndex = book
+    ? epub.clampIndex(chapterIndex, book.chapters.length) : 0;
+  const chapter = book && safeChapterIndex >= 0
+    ? book.chapters[safeChapterIndex] : null;
+  // Fixed-layout pages weigh equally so the slider visits every page.
+  const lengths = book ? (book.fixedLayout
+    ? book.chapters.map(() => 1000)
+    : book.chapters.map((c) => (c.text || '').length)) : [];
   const fracInChapter = page.count > 0 ? page.index / page.count : 0;
   const percentInt = book ? epub.bookPercentInt(lengths, chapterIndex, fracInChapter) : 0;
   const est = book ? epub.estimateBookPages(lengths, chapterIndex, page.count, page.index)
     : { total: 1, current: 1, pagesPerChapter: [] };
   const bookFraction = book ? epub.weightedProgress(lengths, chapterIndex, fracInChapter, page.count, page.index).percent / 100 : 0;
 
+  const highlightKey = book ? JSON.stringify(
+    (((store && store.highlights) || {})[book.meta.id] || [])
+      .filter((h) => h.chapterIndex === safeChapterIndex && h.text)
+      .map((h) => h.text)) : '[]';
   // --- reader HTML: fixed margins, line-aligned stride, 1 page = screen ---
   const buildHtml = useCallback((startPage, startFraction) => {
     if (!book || !chapter) return '';
     const rawBody = (chapter.xhtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || chapter.xhtml;
-    const body = epub.sanitizeHtml(rawBody);
-    const imageOnly = epub.isImageOnlyChapter(chapter.xhtml);
+    // Fixed-layout: show only the page image, fitted to the screen.
+    const fixedBody = book.fixedLayout && chapter.fixedImage
+      ? epub.sanitizeHtml(chapter.fixedImage) : null;
+    const body = fixedBody || epub.sanitizeHtml(rawBody);
+    const imageOnly = book.fixedLayout ? !!chapter.fixedImage
+      : epub.isImageOnlyChapter(chapter.xhtml);
     const vertical = book.vertical && !imageOnly;
     const pitch = epub.linePitch(settings.fontSize, settings.lineHeight);
     const lm = epub.layoutMargins(W, side, settings.fontSize, settings.lineHeight, vertical, null);
     const startSide = lm.start, endSide = lm.end;
     const stride = vertical ? W : W; // one screen per page; text block is pitch-aligned
-    const usableH = Math.max(pitch, H - M.top - M.bottom);
+    const FOOTER_RESERVE = 30; // footer never overlaps the last text line
+    const usableH = Math.max(pitch, H - M.top - M.bottom - FOOTER_RESERVE);
     const linesH = epub.linesPerPage(usableH, settings.fontSize, settings.lineHeight);
     const textH = linesH * pitch; // exact multiple of pitch: no cut line
     const colW = Math.max(50, vertical ? lm.textWidth : W - startSide - endSide);
-    const hl = (((store && store.highlights) || {})[book.meta.id] || [])
-      .filter((h) => h.chapterIndex === chapterIndex && h.text).map((h) => h.text);
+    let hl = [];
+    try { hl = JSON.parse(highlightKey || '[]'); } catch (e) { hl = []; }
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 html,body{margin:0;padding:0;background:${theme.bg};color:${theme.fg};height:100%;overflow:hidden;}
 #wrap{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden;background:${theme.bg};}
 #content{position:absolute;box-sizing:border-box;background:${theme.bg};visibility:hidden;
- padding:${M.top}px ${vertical ? startSide : endSide}px ${M.bottom}px ${vertical ? endSide : startSide}px;
- font-family:${FONTS[settings.fontIndex].css};font-size:${settings.fontSize}px;
+ padding:${M.top}px ${vertical ? startSide : endSide}px ${M.bottom + 30}px ${vertical ? endSide : startSide}px;
+ font-family:${(FONTS[settings.fontIndex] || FONTS[0]).css};font-size:${settings.fontSize}px;
  line-height:${pitch}px;letter-spacing:0;text-orientation:mixed;
  ${imageOnly
    ? 'top:0;left:0;right:0;height:100%;display:flex;align-items:center;justify-content:center;writing-mode:horizontal-tb;'
@@ -346,7 +385,30 @@ document.addEventListener('selectionchange',function(){
   if(s&&window.ReactNativeWebView)
     window.ReactNativeWebView.postMessage(JSON.stringify({type:'selection',text:s.slice(0,200)}));
 });
+// Swipe paging: horizontal swipe turns the page (direction judged on
+// the RN side by writing direction); a tap only toggles the menu.
+// Suppress the click that follows a swipe so it cannot toggle the menu.
+var touchStart=null;var suppressClickUntil=0;
+document.addEventListener('touchstart',function(e){
+  if(e.touches&&e.touches.length===1)
+    touchStart={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()};
+  else touchStart=null;
+},{passive:true});
+document.addEventListener('touchend',function(e){
+  if(!touchStart)return;
+  var t=(e.changedTouches&&e.changedTouches[0])||null;
+  var dx=t?t.clientX-touchStart.x:0;
+  var dy=t?t.clientY-touchStart.y:0;
+  touchStart=null;
+  if(String(window.getSelection()||'').trim())return;
+  if(Math.abs(dx)>=40&&Math.abs(dx)>=Math.abs(dy)*1.5){
+    suppressClickUntil=Date.now()+500;
+    if(window.ReactNativeWebView)
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:'swipe',dx:dx,dy:dy}));
+  }
+},{passive:true});
 document.addEventListener('click',function(e){
+  if(Date.now()<suppressClickUntil)return;
   var a=e.target&&e.target.closest?e.target.closest('a'):null;
   if(a&&a.getAttribute('href')){e.preventDefault();
     if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:'link',href:a.getAttribute('href')}));return;}
@@ -362,7 +424,10 @@ document.addEventListener('click',function(e){
 setTimeout(function(){var c=document.getElementById('content');if(c)c.style.visibility='visible';},3000);
 requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.forEach(function(t){window.__highlight(t);});layout();document.getElementById('content').style.visibility='visible';});});
 </script></body></html>`;
-  }, [book, chapter, chapterIndex, settings, theme, W, H, side, store, reduceMotion]);
+    // NOTE: `store` must not be a dependency here. Saving the reading
+    // position on every page message changed `store`, regenerated the
+    // HTML and reloaded the WebView, looping until it crashed on jump.
+  }, [book, chapter, settings, theme, W, H, side, highlightKey, reduceMotion]);
 
   const readerHtml = useMemo(
     () => buildHtml(initialPage.current, pendingFraction.current),
@@ -371,10 +436,16 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     [buildHtml]);
 
   const goChapter = useCallback((i, fraction, pageIdx) => {
-    pendingFraction.current = fraction == null ? null : fraction;
-    initialPage.current = pageIdx || 0;
-    setChapterIndex(i);
-    setPage({ index: pageIdx || 0, count: 1 });
+    pendingFraction.current = fraction == null ? null : epub.clamp01(fraction);
+    const safePage = Math.max(0, Math.floor(Number(pageIdx)) || 0);
+    initialPage.current = safePage;
+    setChapterIndex((prev) => {
+      const len = stateRef.current.book
+        ? stateRef.current.book.chapters.length : 0;
+      const ci = epub.clampIndex(i, len);
+      return ci >= 0 ? ci : prev;
+    });
+    setPage({ index: safePage, count: Math.max(1, safePage + 1) });
   }, []);
 
   const turn = useCallback((dir) => {
@@ -413,7 +484,8 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     if (keepReturn) setReturnPos({ chapterIndex, pageIndex: page.index,
       label: chapter ? chapter.text.slice(Math.floor(fracInChapter * chapter.text.length),
         Math.floor(fracInChapter * chapter.text.length) + 24) : '' });
-    const loc = epub.locateFraction(lengths, fraction);
+    const loc = epub.locateFraction(lengths, epub.clamp01(fraction));
+    loc.chapterIndex = Math.max(0, epub.clampIndex(loc.chapterIndex, book.chapters.length));
     if (loc.chapterIndex === chapterIndex && webRef.current)
       webRef.current.injectJavaScript(`window.__goFraction(${loc.fractionInChapter});true;`);
     else goChapter(loc.chapterIndex, loc.fractionInChapter, 0);
@@ -424,16 +496,35 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     let msg;
     try { msg = JSON.parse(event.nativeEvent.data); } catch (e) { return; }
     if (msg.type === 'page') {
-      const index = Math.min(msg.index, msg.count - 1);
-      setPage({ index, count: msg.count });
+      const norm = epub.normalizePageMessage(msg);
+      if (!norm) return;
+      const { index, count } = norm;
+      setPage((prev) => (prev.index === index && prev.count === count
+        ? prev : { index, count }));
       setReaderReady(true); setLoadTimedOut(false);
-      if (book && store) save({ ...store, positions: { ...(store.positions || {}),
-        [book.meta.id]: epub.fractionToPosition(book.meta.id, book.chapters,
-          chapterIndex, msg.count > 0 ? index / msg.count : 0) } });
+      const latestStore = storeRef.current;
+      if (book && latestStore) {
+        const key = book.meta.id + ':' + chapterIndex + ':' + index + ':' + count;
+        if (key !== lastSavedPage.current) {
+          lastSavedPage.current = key;
+          const pos = epub.fractionToPosition(book.meta.id, book.chapters,
+            chapterIndex, count > 0 ? index / count : 0);
+          if (pos) save({ ...latestStore,
+            positions: { ...(latestStore.positions || {}),
+              [book.meta.id]: pos } });
+        }
+      }
     } else if (msg.type === 'tap' && book) {
-      const dir = epub.tapDirection(book.vertical, msg.side);
-      if (dir === 0) setMode((m) => !m); else turn(dir);
-    } else if (msg.type === 'selection') { setSelection(msg.text); setPanel('selection'); }
+      // Tap only toggles the menu; pages turn by swipe (see below).
+      setMode((m) => !m);
+    } else if (msg.type === 'swipe' && book) {
+      const dir = epub.swipeDirection(book.vertical, msg.dx, msg.dy);
+      if (dir !== 0) turn(dir);
+    } else if (msg.type === 'selection') {
+      const text = String(msg.text || '').trim();
+      if (text) { setSelection((prev) => (prev === text ? prev : text));
+        setPanel((prev) => (prev === 'selection' ? prev : 'selection')); }
+    }
     else if (msg.type === 'image') setImageUri(msg.src);
     else if (msg.type === 'link' && book && chapter) {
       if (/^(https?:|mailto:)/.test(msg.href || '')) return;
@@ -445,7 +536,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
           webRef.current.injectJavaScript(`window.__goToId(${JSON.stringify(target.fragment)});true;`);
       } else { pendingFragment.current = target.fragment || null; goChapter(i, 0, 0); }
     }
-  }, [book, store, chapterIndex, chapter, save, turn, goChapter]);
+  }, [book, chapterIndex, chapter, save, turn, goChapter]);
 
   if (!store) return <View style={styles.center}><Text>読み込み中…</Text></View>;
 
@@ -459,9 +550,13 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
         <FlatList data={store.books || []} keyExtractor={(b) => b.id}
           ListEmptyComponent={<Text style={styles.empty}>まだ本がありません。EPUBを取り込んでください。</Text>}
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.bookRow} onPress={() => openBook(item)}>
+            <TouchableOpacity style={[styles.bookRow, styles.shelfRow]}
+              onPress={() => openBook(item)}>
               {item.coverUri && !store.failedCovers?.[item.id]
-                ? <Image source={{ uri: item.coverUri }} style={styles.cover} />
+                ? <Image source={{ uri: item.coverUri }} style={styles.cover}
+                    resizeMode="cover"
+                    onError={() => save({ ...store, failedCovers:
+                      { ...(store.failedCovers || {}), [item.id]: true } })} />
                 : <View style={[styles.cover, styles.coverFallback]}>
                     <Text style={styles.coverText} numberOfLines={4}>{item.title}</Text></View>}
               <View style={{ flex: 1 }}>
@@ -473,6 +568,15 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     );
   }
 
+  if (!chapter) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.bookTitle}>この本の本文を表示できませんでした</Text>
+        <TouchableOpacity style={styles.bigButton}
+          onPress={() => { setBook(null); setMode(false); setPanel(null); }}>
+          <Text style={styles.bigButtonText}>本棚へ戻る</Text></TouchableOpacity>
+      </View>);
+  }
   const marks = (store.bookmarks || {})[book.meta.id] || [];
   const highlights = (store.highlights || {})[book.meta.id] || [];
   const isBookmarked = marks.some((m) => m.chapterIndex === chapterIndex && m.pageIndex === page.index);
@@ -496,6 +600,10 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     setPanel(null);
   };
   const jumpToEntry = (e) => {
+    if (!e || typeof e !== 'object') return;
+    if (e.chapterIndex != null)
+      e = { ...e, chapterIndex: Math.max(0,
+        epub.clampIndex(e.chapterIndex, book.chapters.length)) };
     setReturnPos({ chapterIndex, pageIndex: page.index, label: '' });
     setPanel(null); setMode(false);
     if (e.position && epub.isCanonicalPosition(e.position)) {
@@ -510,8 +618,9 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
       else webRef.current.injectJavaScript(`window.__go(${e.pageIndex || 0});true;`);
     } else {
       if (e.text) pendingSearch.current = e.text;
-      goChapter(e.chapterIndex, e.charOffset != null && book.chapters[e.chapterIndex].text.length
-        ? e.charOffset / book.chapters[e.chapterIndex].text.length : null, e.pageIndex || 0);
+      const target = book.chapters[e.chapterIndex];
+      goChapter(e.chapterIndex, e.charOffset != null && target && target.text.length
+        ? e.charOffset / target.text.length : null, e.pageIndex || 0);
     }
   };
   const jumpToChapterPath = (path, fragment) => {
@@ -536,18 +645,19 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     const before = (est.pagesPerChapter || []).slice(0, i).reduce((a, b) => a + b, 0);
     return String(before + 1);
   };
-  const scrubFraction = scrub == null ? bookFraction : scrub;
-  const scrubEst = epub.estimateBookPages(lengths,
-    epub.locateFraction(lengths, scrubFraction).chapterIndex, page.count, page.index);
-  const scrubPage = Math.max(1, Math.round(scrubFraction * est.total));
+  const scrubFraction = epub.clamp01(scrub == null ? bookFraction : scrub);
+  const scrubInfo = epub.scrubDisplay(est.total, scrubFraction);
 
-  const webView = (html, ref, interactive) => (
-    <WebView key={reloadKey} ref={ref} originWhitelist={['about:*', 'data:*']} source={{ html }}
+  const readerSource = useMemo(() => ({ html: readerHtml }), [readerHtml]);
+  const webView = (source, ref, interactive) => (
+    <WebView key={reloadKey} ref={ref} originWhitelist={['about:*', 'data:*']} source={source}
       onMessage={interactive ? onMessage : undefined} scrollEnabled={false}
       pointerEvents={interactive ? 'auto' : 'none'}
       mixedContentMode="never" setSupportMultipleWindows={false}
       allowFileAccess={false} allowUniversalAccessFromFileURLs={false}
-      onShouldStartLoadWithRequest={(req) => req.url.startsWith('about:') || req.url.startsWith('data:')} />
+      onShouldStartLoadWithRequest={(req) => req.url.startsWith('about:') || req.url.startsWith('data:')}
+      onContentProcessDidTerminate={() => setReloadKey((k) => k + 1)}
+      onRenderProcessGone={() => setReloadKey((k) => k + 1)} />
   );
 
   return (
@@ -557,7 +667,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
         {/* P0-A: menu open/close must not re-typeset. The single reader
             WebView stays mounted; only a scale transform is applied. */}
         <View style={{ flex: 1, backgroundColor: theme.bg, transform: mode ? [{ scale: 0.62 }] : [] }}>
-          {webView(readerHtml, webRef, !mode)}
+          {webView(readerSource, webRef, !mode)}
           {loadTimedOut && !readerReady && (
             <View style={styles.loadFallback}>
               <Text style={styles.bookTitle}>読み込みに時間がかかっています</Text>
@@ -580,16 +690,21 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
           </TouchableOpacity>
         )}
         {/* permanent footer inside fixed bottom margin */}
-        {!mode && (
-          <View style={styles.footer} pointerEvents="none">
-            <Text style={styles.footerText}>{epub.footerInfo(book.chapters,
-              epub.fractionToPosition(book.meta.id, book.chapters, chapterIndex, fracInChapter),
-              page.index, page.count).chapterLabel}</Text>
-            <Text style={styles.footerText}>{epub.footerInfo(book.chapters,
-              epub.fractionToPosition(book.meta.id, book.chapters, chapterIndex, fracInChapter),
-              page.index, page.count).percent}%</Text>
-          </View>
-        )}
+        {!mode && (() => {
+          const footer = epub.footerInfo(book.chapters,
+            epub.fractionToPosition(book.meta.id, book.chapters,
+              safeChapterIndex, fracInChapter),
+            page.index, page.count);
+          return (
+            <View style={[styles.footer, { backgroundColor: theme.bg }]}
+              pointerEvents="none">
+              <Text style={styles.footerText}>{book.fixedLayout
+                ? `${safeChapterIndex + 1}/${book.chapters.length}ページ`
+                : footer.chapterLabel}</Text>
+              <Text style={styles.footerText}>{book.fixedLayout
+                ? percentInt : footer.percent}%</Text>
+            </View>);
+        })()}
         {mode && (
           <View style={StyleSheet.absoluteFill}>
             <TouchableOpacity style={styles.modeTapBack} onPress={() => setMode(false)} />
@@ -622,14 +737,23 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
                 <TouchableOpacity onPress={() => setPanel('pages')} accessibilityLabel="ページ一覧">
                   <Text style={styles.modePageText}>▦ 一覧</Text></TouchableOpacity>
               </View>
-              {scrub != null && (
-                <Text style={styles.bubble}>{scrubPage}ページ・{Math.round(scrubFraction * 100)}%</Text>
-              )}
+              <View style={styles.bubbleRow}>
+                {scrub != null && (
+                  <Text style={styles.bubble}>{scrubInfo.page}ページ・{scrubInfo.percent}%</Text>
+                )}
+              </View>
+              <View style={styles.sliderWrap}>
               <Slider minimumValue={0} maximumValue={1}
-                value={epub.fractionToSlider(bookFraction, book.vertical)}
+                value={epub.clamp01(epub.fractionToSlider(
+                  scrub == null ? bookFraction : scrub, book.vertical))}
                 onValueChange={(v) => setScrub(epub.sliderToFraction(v, book.vertical))}
-                onSlidingComplete={(v) => { setScrub(null);
-                  jumpToFraction(epub.sliderToFraction(v, book.vertical), true); setMode(false); }} />
+                onSlidingComplete={(v) => {
+                  const target = epub.sliderToFraction(v, book.vertical);
+                  setScrub(null); setMode(false);
+                  // Defer the jump until the slider/menu unmount settles.
+                  setTimeout(() => jumpToFraction(target, true), 60);
+                }} />
+              </View>
             </View>
           </View>
         )}
@@ -830,8 +954,10 @@ const styles = StyleSheet.create({
   bookTitle: { fontSize: 18 },
   bookAuthor: { fontSize: 14, color: '#888', marginTop: 4 },
   readerScreen: { flex: 1 },
-  footer: { position: 'absolute', left: 37, right: 37, bottom: 34, zIndex: 3,
-    flexDirection: 'row', justifyContent: 'space-between' },
+  footer: { position: 'absolute', left: 37, right: 37, bottom: 16, zIndex: 3,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    minHeight: 20, paddingHorizontal: 2 },
+  shelfRow: { flexDirection: 'row', alignItems: 'center' },
   footerText: { fontSize: 9, color: '#999' },
   bookmarkBtn: { position: 'absolute', top: 44, right: 24, zIndex: 3, padding: 8 },
   loadFallback: { position: 'absolute', top: '30%', left: 32, right: 32, zIndex: 5,
@@ -845,9 +971,11 @@ const styles = StyleSheet.create({
   modeTitle: { color: '#fff', fontSize: 16, textAlign: 'center', paddingVertical: 10 },
   modeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20,
     paddingBottom: 40, paddingTop: 12, backgroundColor: 'rgba(34,34,34,0.92)' },
-  modePageRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  modePageRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 2, minHeight: 20, alignItems: 'center' },
+  bubbleRow: { height: 24, justifyContent: 'center' },
+  sliderWrap: { height: 40, justifyContent: 'center' },
   modePageText: { color: '#ddd', fontSize: 14 },
-  bubble: { color: '#fff', textAlign: 'center', fontSize: 15, marginBottom: 4 },
+  bubble: { color: '#fff', textAlign: 'center', fontSize: 15 },
   returnThumb: { alignSelf: 'flex-start', backgroundColor: '#444', borderRadius: 8,
     padding: 10, marginBottom: 10, maxWidth: '70%' },
   returnText: { color: '#fff', fontSize: 13 },
