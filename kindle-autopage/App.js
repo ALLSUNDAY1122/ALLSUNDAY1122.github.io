@@ -18,7 +18,7 @@ const KINDLE_URL = 'https://read.amazon.co.jp';
 const DIAGNOSTIC_SCRIPT = buildDiagnosticScript();
 const RESCAN_SCRIPT = 'window.__kindleDiagScan && window.__kindleDiagScan(); true;';
 // 本文両端の文字欠け対策: ページ全体を少し縮小して描画させる
-const ZOOM_SCRIPT = `(function(){try{var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');document.documentElement.style.zoom='1';var st=document.createElement('style');st.textContent='html,body{margin:0!important;padding:0!important;width:100%!important;}[id*="pageTurn" i],[class*="pageTurn" i]{display:none!important;opacity:0!important;width:0!important;min-width:0!important;pointer-events:none!important;}';document.head.appendChild(st);}catch(e){}return true;})(); true;`;
+const ZOOM_SCRIPT = `(function(){try{var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');document.documentElement.style.zoom='1';var css='html,body{margin:0!important;padding:0!important;width:100%!important;}[id*="pageTurn" i],[class*="pageTurn" i],[aria-label*="Next page" i],[aria-label*="Previous page" i]{display:none!important;opacity:0!important;width:0!important;min-width:0!important;pointer-events:none!important;}';var apply=function(){var st=document.getElementById('kindle-autopage-style');if(!st){st=document.createElement('style');st.id='kindle-autopage-style';document.head.appendChild(st);}if(st.textContent!==css)st.textContent=css;};apply();if(!window.__kindleAutoPageStyleTimer){window.__kindleAutoPageStyleTimer=setInterval(apply,2000);}}catch(e){}return true;})(); true;`;
 
 export default function App() {
   const webViewRef = useRef(null);
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   webviewWrap: { flex: 1, paddingHorizontal: 0, backgroundColor: '#fff' },
   webview: { flex: 1 },
-  controls: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 28, paddingTop: 4, paddingBottom: 8, backgroundColor: '#fff' },
+  controls: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 28, paddingTop: 4, paddingBottom: 34, backgroundColor: '#fff' },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   slider: { width: '100%', height: 44 },
   label: { textAlign: 'right', fontSize: 14 },
