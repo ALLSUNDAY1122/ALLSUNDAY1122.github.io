@@ -12,12 +12,14 @@ on:
         default: false
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       BUNDLE_ID: jp.morita.epubreader
       ASC_APP_ID: '6852757348'
     steps:
+    - name: Select Xcode 26.3
+      run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
