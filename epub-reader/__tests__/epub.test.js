@@ -176,6 +176,21 @@ test('coverExtension and tapDirection', () => {
   assert.strictEqual(epub.tapDirection(true, 'center'), 0);
 });
 
+test('swipeDirection: vertical right-to-left swipe advances, horizontal reversed', () => {
+  // vertical (right-to-left progression)
+  assert.strictEqual(epub.swipeDirection(true, -80, 5), 1);
+  assert.strictEqual(epub.swipeDirection(true, 80, -5), -1);
+  // horizontal: reverse mapping
+  assert.strictEqual(epub.swipeDirection(false, 80, 5), 1);
+  assert.strictEqual(epub.swipeDirection(false, -80, -5), -1);
+  // too short / mostly vertical / invalid: not a page turn
+  assert.strictEqual(epub.swipeDirection(true, -39, 0), 0);
+  assert.strictEqual(epub.swipeDirection(true, -80, 80), 0);
+  assert.strictEqual(epub.swipeDirection(true, 0, 0), 0);
+  assert.strictEqual(epub.swipeDirection(true, undefined, undefined), 0);
+  assert.strictEqual(epub.swipeDirection(false, 'x', null), 0);
+});
+
 test('pageCountFor splits long chapters into many pages', () => {
   assert.strictEqual(epub.pageCountFor(390, 390), 1);
   assert.strictEqual(epub.pageCountFor(390 * 20, 390), 20);
@@ -329,4 +344,82 @@ test('P0-A load fallback only after timeout and not ready', () => {
   assert.equal(epub.shouldShowLoadFallback(4999, false), false);
   assert.equal(epub.shouldShowLoadFallback(5000, false), true);
   assert.equal(epub.shouldShowLoadFallback(99999, true), false);
+});
+
+// --- Build8 crash / overlap / cover / fixed-layout regressions ---
+test('Build8 slider jump: NaN and out-of-range fractions never escape', () => {
+  for (const f of [NaN, Infinity, -Infinity, -1, 2, undefined, null, 'x']) {
+    const loc = epub.locateFraction([1000, 9000, 500], f);
+    assert.ok(loc.chapterIndex >= 0 && loc.chapterIndex <= 2);
+    assert.ok(loc.fractionInChapter >= 0 && loc.fractionInChapter <= 1);
+    assert.ok(epub.sliderToFraction(f, true) >= 0);
+    assert.ok(epub.sliderToFraction(f, false) <= 1);
+  }
+  assert.deepStrictEqual(epub.locateFraction([], 0.5),
+    { chapterIndex: 0, fractionInChapter: 0 });
+  const end = epub.locateFraction([1000, 9000], 1);
+  assert.equal(end.chapterIndex, 1);
+});
+test('Build8 page message normalization clamps index/count', () => {
+  assert.deepStrictEqual(epub.normalizePageMessage({ index: 99, count: 43 }),
+    { index: 42, count: 43 });
+  assert.deepStrictEqual(epub.normalizePageMessage({ index: -3, count: 10 }),
+    { index: 0, count: 10 });
+  assert.equal(epub.normalizePageMessage({ index: NaN, count: 10 }), null);
+  assert.equal(epub.normalizePageMessage({ index: 0, count: 0 }), null);
+  assert.equal(epub.normalizePageMessage(null), null);
+});
+test('Build8 footer/position survive null position and bad page counts', () => {
+  const chapters = [{ id: 'c1', text: 'あ'.repeat(100) }];
+  const f = epub.footerInfo(chapters, null, NaN, NaN);
+  assert.equal(f.chapterLabel, 'この章 1/1画面');
+  assert.equal(epub.positionToFraction(chapters, null), null);
+  assert.equal(epub.positionToFraction([], epub.makePosition('b', 'c1', 0)), null);
+  const pos = epub.fractionToPosition('b', chapters, 99, NaN);
+  assert.equal(pos.spineId, 'c1'); assert.equal(pos.offset, 0);
+  assert.equal(epub.fractionToPosition('b', [], 0, 0.5), null);
+});
+test('Build8 estimate/scrub display stay in range and consistent', () => {
+  const est = epub.estimateBookPages([1000, 9000], 99, NaN, 9999);
+  assert.ok(est.current >= 1 && est.current <= est.total);
+  assert.deepStrictEqual(epub.estimateBookPages([], 0, 1, 0).total, 1);
+  assert.deepStrictEqual(epub.scrubDisplay(75, 0.21),
+    { page: 16, percent: 21, total: 75 });
+  assert.deepStrictEqual(epub.scrubDisplay(75, NaN),
+    { page: 1, percent: 0, total: 75 });
+  assert.equal(epub.scrubDisplay(75, 2).page, 75);
+});
+test('Build8 cover detection: meta order, cover href fallback, svg guard', () => {
+  const opf = `<package><metadata><dc:title>t</dc:title>
+    <meta content="cov" name="cover"/></metadata><manifest>
+    <item id="cov" href="img/front.png" media-type="image/png"/>
+    <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+    <spine><itemref idref="c1"/></spine></package>`;
+  assert.equal(epub.parseOpf(opf, 'OEBPS/content.opf').cover, 'OEBPS/img/front.png');
+  const opf2 = `<package><metadata><dc:title>t</dc:title></metadata><manifest>
+    <item id="image1" href="images/cover.jpg" media-type="image/jpeg"/>
+    <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+    <spine><itemref idref="c1"/></spine></package>`;
+  assert.equal(epub.parseOpf(opf2, 'content.opf').cover, 'images/cover.jpg');
+  assert.equal(epub.isRenderableCover('cover.svg'), false);
+  assert.equal(epub.isRenderableCover('cover.JPG'), true);
+  assert.equal(epub.isRenderableCover(null), false);
+});
+test('Build8 fixed-layout page image extraction', () => {
+  const svgPage = '<html><body><div><svg viewBox="0 0 100 140">' +
+    '<image xlink:href="p1.jpg" width="100" height="140"/></svg></div></body></html>';
+  assert.ok(epub.extractFixedPageImage(svgPage).startsWith('<svg'));
+  assert.equal(epub.extractFixedPageImage('<body><img src="p2.png"/></body>'),
+    '<img src="p2.png"/>');
+  assert.equal(epub.extractFixedPageImage('<body><p>text only</p></body>'), null);
+  assert.equal(epub.extractFixedPageImage(null), null);
+});
+test('Build8 inlineImages skips oversized images instead of bloating HTML', () => {
+  const big = new Uint8Array(17 * 1024 * 1024);
+  const files = { 'img/big.jpg': big, 'img/small.jpg': new Uint8Array([1, 2, 3]) };
+  const out = epub.inlineImages(
+    '<img src="img/big.jpg"/><img src="img/small.jpg"/>', 'ch.xhtml', files,
+    () => 'QUJD');
+  assert.ok(out.includes('src="img/big.jpg"'));
+  assert.ok(out.includes('data:image/jpeg;base64,QUJD'));
 });
