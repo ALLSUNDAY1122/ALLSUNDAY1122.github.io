@@ -538,6 +538,8 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     }
   }, [book, chapterIndex, chapter, save, turn, goChapter]);
 
+  const readerSource = useMemo(() => ({ html: readerHtml }), [readerHtml]);
+
   if (!store) return <View style={styles.center}><Text>読み込み中…</Text></View>;
 
   if (!book) {
@@ -648,7 +650,6 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
   const scrubFraction = epub.clamp01(scrub == null ? bookFraction : scrub);
   const scrubInfo = epub.scrubDisplay(est.total, scrubFraction);
 
-  const readerSource = useMemo(() => ({ html: readerHtml }), [readerHtml]);
   const webView = (source, ref, interactive) => (
     <WebView key={reloadKey} ref={ref} originWhitelist={['about:*', 'data:*']} source={source}
       onMessage={interactive ? onMessage : undefined} scrollEnabled={false}
