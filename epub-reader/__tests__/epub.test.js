@@ -136,3 +136,71 @@ test('resolveLink for footnote links', () => {
     epub.resolveLink('item/xhtml/ch1.xhtml', '#fn2'),
     { path: 'item/xhtml/ch1.xhtml', fragment: 'fn2' });
 });
+
+test('cleanToc drops cover/colophon/garbage and duplicates', () => {
+  const toc = [
+    { label: '〈カバー〉', path: 'c.xhtml', fragment: '' },
+    { label: '底本：青空文庫', path: 'b.xhtml', fragment: '' },
+    { label: '�置き換え', path: 'g.xhtml', fragment: '' },
+    { label: '第一章', path: 'ch1.xhtml', fragment: '' },
+    { label: '第一章', path: 'ch1.xhtml', fragment: '' },
+    { label: '第一章（再掲）', path: 'ch1.xhtml', fragment: '' },
+    { label: '第二章', path: 'ch2.xhtml', fragment: 's1' },
+    { label: '外部', path: 'outside.xhtml', fragment: '' },
+  ];
+  const out = epub.cleanToc(toc, ['ch1.xhtml', 'ch2.xhtml']);
+  assert.deepStrictEqual(out.map((t) => t.label), ['第一章', '第二章']);
+});
+
+test('weightedProgress moves in small steps', () => {
+  const lengths = [100, 10000, 10000];
+  const a = epub.weightedProgress(lengths, 1, 0, 50, 0);
+  const b = epub.weightedProgress(lengths, 1, 1 / 50, 50, 1);
+  assert.ok(b.percent - a.percent <= 1, `${a.percent} -> ${b.percent}`);
+  assert.strictEqual(b.pagesLeftInChapter, 48);
+});
+
+test('isImageOnlyChapter for cover pages', () => {
+  assert.strictEqual(epub.isImageOnlyChapter('<body><svg><image href="c.jpg"/></svg></body>'), true);
+  assert.strictEqual(epub.isImageOnlyChapter('<body><p>' + '本文'.repeat(30) + '</p><img src="a.jpg"/></body>'), false);
+  assert.strictEqual(epub.isImageOnlyChapter('<body><p>本文のみ</p></body>'), false);
+});
+
+test('coverExtension and tapDirection', () => {
+  assert.strictEqual(epub.coverExtension('images/cover.png'), 'png');
+  assert.strictEqual(epub.coverExtension('images/cover'), 'jpg');
+  assert.strictEqual(epub.tapDirection(true, 'left'), 1);
+  assert.strictEqual(epub.tapDirection(true, 'right'), -1);
+  assert.strictEqual(epub.tapDirection(false, 'right'), 1);
+  assert.strictEqual(epub.tapDirection(false, 'left'), -1);
+  assert.strictEqual(epub.tapDirection(true, 'center'), 0);
+});
+
+test('pageCountFor splits long chapters into many pages', () => {
+  assert.strictEqual(epub.pageCountFor(390, 390), 1);
+  assert.strictEqual(epub.pageCountFor(390 * 20, 390), 20);
+  assert.strictEqual(epub.pageCountFor(390 * 20 + 10, 390), 21);
+  assert.strictEqual(epub.pageCountFor(0, 390), 1);
+});
+
+test('verticalStride aligns page boundary to whole lines', () => {
+  // 390pt wide, margin 24, font 18, lineHeight 1.8 -> pitch 32.4,
+  // usable 342 -> 10 lines -> stride 324 (<= usable, multiple of pitch)
+  const s = epub.verticalStride(390, 24, 18, 1.8);
+  assert.ok(Math.abs(s - 324) < 0.001, String(s));
+  assert.ok(s <= 390 - 48);
+  // bigger font -> fewer lines per page, still aligned
+  const s2 = epub.verticalStride(390, 24, 28, 1.8);
+  assert.ok(s2 <= 342 && Math.abs(s2 / (28 * 1.8) - Math.round(s2 / (28 * 1.8))) < 1e-9);
+  assert.strictEqual(epub.verticalStride(0, 24, 18, 1.8) > 0, true);
+});
+
+test('search finds hits for in-book search jump', () => {
+  const chapters = [
+    { text: 'むかしむかし、あるところに' },
+    { text: 'おじいさんとおばあさんがいました。おじいさんは山へ' },
+  ];
+  const hits = epub.searchChapters(chapters, 'おじいさん');
+  assert.strictEqual(hits.length, 2);
+  assert.strictEqual(hits[0].chapterIndex, 1);
+});
