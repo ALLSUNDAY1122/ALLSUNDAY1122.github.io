@@ -31,7 +31,7 @@ jobs:
           node-version: '22'
 
       - name: Decode icon
-        run: base64 -D toru-tango-mobile/assets/icon-original.png.b64 > toru-tango-mobile/assets/icon-appstore.png
+        run: base64 -D -i toru-tango-mobile/assets/icon-original.png.b64 -o toru-tango-mobile/assets/icon-appstore.png
 
       - name: Install deps
         working-directory: toru-tango-mobile
