@@ -81,9 +81,14 @@ function availabilityLabel(status: ReturnType<typeof getOnDeviceAIAvailability>)
 }
 
 export default function CreateScreen() {
-  const { cards, addCard, addCards } = useAppStore();
+  const { cards, decks, addCard, addCards, addDeck } = useAppStore();
   const [sourceText, setSourceText] = useState('');
-  const [deckName, setDeckName] = useState('メイン');
+  const [deckMode, setDeckMode] = useState<'existing' | 'new'>('existing');
+
+  const [selectedDeck, setSelectedDeck] = useState('');
+
+  const [newDeckName, setNewDeckName] = useState('');
+
   const [type, setType] = useState<QuestionType>('mix');
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [count, setCount] = useState<'5' | '10' | '15' | '20'>('10');
@@ -258,6 +263,19 @@ export default function CreateScreen() {
     setOnDeviceCards((current) => current.filter((card) => card.id !== id));
   };
 
+  const resolveDeckName = (): string | null => {
+    if (deckMode === 'new') {
+      const name = newDeckName.trim();
+      if (!name) {
+        Alert.alert('フォルダ名が未入力です', '新規作成するフォルダ名を入力してください。');
+        return null;
+      }
+      addDeck(name);
+      return name;
+    }
+    return selectedDeck || decks[0] || 'メイン';
+  };
+
   const saveOnDeviceCards = (saveAll = false) => {
     const targets = saveAll
       ? onDeviceCards
@@ -266,9 +284,11 @@ export default function CreateScreen() {
       Alert.alert('保存対象がありません', '保存するカードを1枚以上選択してください。');
       return;
     }
+    const targetDeck = resolveDeckName();
+    if (!targetDeck) return;
     const added = addCards(
       targets.map((card) => ({ question: card.question, answer: card.answer })),
-      deckName
+      targetDeck
     );
     Alert.alert('追加結果', `${added}枚のカードを追加しました。`);
     if (added > 0) {
@@ -303,13 +323,17 @@ export default function CreateScreen() {
   };
 
   const saveGenerated = () => {
-    const added = addCards(parseLines(generatedText), deckName);
+    const targetDeck = resolveDeckName();
+    if (!targetDeck) return;
+    const added = addCards(parseLines(generatedText), targetDeck);
     Alert.alert('追加結果', `${added}枚のカードを追加しました。`);
     if (added > 0) setGeneratedText('');
   };
 
   const saveDirect = () => {
-    if (!addCard(question, answer, deckName)) {
+    const targetDeck = resolveDeckName();
+    if (!targetDeck) return;
+    if (!addCard(question, answer, targetDeck)) {
       Alert.alert('追加できません', '未入力または同じカードが保存済みです。');
       return;
     }
@@ -318,7 +342,9 @@ export default function CreateScreen() {
   };
 
   const saveBulk = () => {
-    const added = addCards(parseLines(bulkText), deckName);
+    const targetDeck = resolveDeckName();
+    if (!targetDeck) return;
+    const added = addCards(parseLines(bulkText), targetDeck);
     Alert.alert('追加結果', `${added}枚のカードを追加しました。`);
     if (added > 0) setBulkText('');
   };
@@ -545,12 +571,35 @@ export default function CreateScreen() {
         <MutedText>
           当面はGemini 3.5 Flash-Liteを使用します。無料枠には利用上限があり、教材本文は作問のためGoogleのAPIへ送信されます。OCR由来の文字間空白と罫線ノイズは作問前に自動整形します。
         </MutedText>
-        <Field
-          label="単語帳名"
-          value={deckName}
-          onChangeText={setDeckName}
-          placeholder="例：日本史・定期テスト"
+        <Text style={styles.optionLabel}>保存先フォルダ</Text>
+
+        <ChoiceRow
+          value={deckMode}
+          onChange={setDeckMode}
+          options={[
+            { value: 'existing', label: '既存フォルダから選択' },
+            { value: 'new', label: '新規作成' }
+          ]}
         />
+
+        {deckMode === 'existing' ? (
+          decks.length ? (
+            <ChoiceRow
+              value={selectedDeck || decks[0]}
+              onChange={setSelectedDeck}
+              options={decks.map((deck) => ({ value: deck, label: deck }))}
+            />
+          ) : (
+            <MutedText>既存フォルダがまだありません。「新規作成」でフォルダ名を入力してください。未入力の場合は「メイン」に保存されます。</MutedText>
+          )
+        ) : (
+          <Field
+            label="フォルダ名"
+            value={newDeckName}
+            onChangeText={setNewDeckName}
+            placeholder="例：日本史・定期テスト"
+          />
+        )}
         <Field
           label="教材本文"
           multiline
