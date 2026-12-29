@@ -98,7 +98,10 @@ export default function App() {
   const pendingSearch = useRef(null);
   const pendingFraction = useRef(null); // fraction in chapter after (re)layout
   const initialPage = useRef(0);
+  const hasPendingStart = useRef(false); // goChapter/openBook/settings set a start
+  const pageRef = useRef({ index: 0, count: 1 }); // latest page, for HTML rebuilds
   const lastSavedPage = useRef(''); // dedupe page saves (reload-loop guard)
+  const lastJumpRef = useRef({ at: 0, target: null }); // slider jump throttle
 
   useEffect(() => { loadStore().then(setStore); }, []);
   const stateRef = useRef({});
@@ -122,7 +125,17 @@ export default function App() {
     setStore(next);
     AsyncStorage.setItem(STORE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
-  const settings = { ...DEFAULT_SETTINGS, ...((store && store.settings) || {}) };
+  // Build13 crash fix: settings MUST keep a stable identity across
+  // renders. A fresh object every render made buildHtml/readerHtml
+  // regenerate on every render (slider scrub, page save, menu toggle),
+  // so the WebView reloaded its HTML in a loop and the native process
+  // crashed on slider jump; the reload also flashed old+new text
+  // (double display). Memoize on the stored settings object identity,
+  // which save() preserves when only positions change.
+  const storedSettings = store ? store.settings : null;
+  const settings = useMemo(
+    () => ({ ...DEFAULT_SETTINGS, ...(storedSettings || {}) }),
+    [storedSettings]);
   const theme = BACKGROUNDS[settings.bgIndex] || BACKGROUNDS[0];
   const side = Math.max(20, Math.min(64, settings.margin || M.side));
 
@@ -227,6 +240,8 @@ export default function App() {
         ? epub.positionToFraction(chapters, pos) : null;
       initialPage.current = 0;
       pendingFraction.current = loc ? loc.fractionInChapter : null;
+      hasPendingStart.current = true;
+      pageRef.current = { index: 0, count: 1 };
       lastSavedPage.current = '';
       setBook({ meta, chapters, toc, vertical, fixedLayout });
       setChapterIndex(loc ? loc.chapterIndex : 0);
@@ -273,13 +288,18 @@ export default function App() {
     const linesH = epub.linesPerPage(usableH, settings.fontSize, settings.lineHeight);
     const textH = linesH * pitch; // exact multiple of pitch: no cut line
     const colW = Math.max(50, vertical ? lm.textWidth : W - startSide - endSide);
+    // Hide adjacent-page lines inside the fixed side margins, at rest
+    // and mid-transition (they read as duplicated/overlapping text).
+    const clip = imageOnly ? { top: 0, right: 0, bottom: 0, left: 0 }
+      : epub.readerClipInsets(vertical, startSide, endSide);
     let hl = [];
     try { hl = JSON.parse(highlightKey || '[]'); } catch (e) { hl = []; }
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
 html,body{margin:0;padding:0;background:${theme.bg};color:${theme.fg};height:100%;overflow:hidden;}
-#wrap{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden;background:${theme.bg};}
+#wrap{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden;background:${theme.bg};
+ clip-path:inset(${clip.top}px ${clip.right}px ${clip.bottom}px ${clip.left}px);}
 #content{position:absolute;box-sizing:border-box;background:${theme.bg};visibility:hidden;
  padding:${M.top}px ${vertical ? startSide : endSide}px ${M.bottom + 30}px ${vertical ? endSide : startSide}px;
  font-family:${(FONTS[settings.fontIndex] || FONTS[0]).css};font-size:${settings.fontSize}px;
@@ -334,16 +354,23 @@ function pageCount(){
   var c=document.getElementById('content');
   if(vertical){
     var textWidth=Math.max(0,c.offsetWidth-${startSide + endSide});
-    return Math.max(1,Math.ceil((textWidth-1)/stridePx));
+    return Math.min(100000,Math.max(1,Math.ceil((textWidth-1)/stridePx)));
   }
-  return Math.max(1,Math.ceil((c.scrollWidth-1)/stridePx));
+  return Math.min(100000,Math.max(1,Math.ceil((c.scrollWidth-1)/stridePx)));
 }
+var lastGoAt=0;
 function go(i,notify,animate){
   var n=pageCount();
-  pageIndex=Math.max(0,Math.min(i,n-1));
+  var target=Number(i);
+  if(!isFinite(target))target=0;
+  pageIndex=Math.max(0,Math.min(Math.floor(target),n-1));
   var c=document.getElementById('content');
   var offset=pageIndex*stridePx;
-  c.style.transition=animate===false?'none':'transform ${epub.transitionMs(reduceMotion)}ms ease-out';
+  // No slide transition at all: animating the huge max-content layer
+  // showed old+new text overlapping (double display) after page turns
+  // and stressed the native compositor on long slider jumps.
+  lastGoAt=Date.now();
+  c.style.transition='none';
   c.style.transform=vertical?('translateX('+offset+'px)'):('translateX('+(-offset)+'px)');
   if(notify!==false&&window.ReactNativeWebView){
     window.ReactNativeWebView.postMessage(JSON.stringify({type:'page',index:pageIndex,count:n}));
@@ -355,8 +382,9 @@ function layout(){
 }
 window.__next=function(){go(pageIndex+1);};
 window.__prev=function(){go(pageIndex-1);};
-window.__go=function(i){go(i);};
-window.__goFraction=function(f){go(Math.floor(f*pageCount()));};
+window.__go=function(i){go(i,true,false);};
+window.__goFraction=function(f){var v=Number(f);if(!isFinite(v))v=0;
+  v=Math.max(0,Math.min(1,v));go(Math.floor(v*pageCount()),true,false);};
 function pageOfRect(er){
   var c=document.getElementById('content');var cr=c.getBoundingClientRect();
   var offset=vertical?(cr.right-er.right):(er.left-cr.left);
@@ -427,18 +455,47 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     // NOTE: `store` must not be a dependency here. Saving the reading
     // position on every page message changed `store`, regenerated the
     // HTML and reloaded the WebView, looping until it crashed on jump.
-  }, [book, chapter, settings, theme, W, H, side, highlightKey, reduceMotion]);
+  // Primitive deps only: object identities (settings/theme) must never
+  // trigger an HTML regeneration / WebView reload by themselves.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, chapter, settings.fontSize, settings.lineHeight, settings.fontIndex,
+    theme.bg, theme.fg, W, H, side, highlightKey, reduceMotion]);
 
-  const readerHtml = useMemo(
-    () => buildHtml(initialPage.current, pendingFraction.current),
+  const readerHtml = useMemo(() => {
+    // Consume a pending start exactly once. A rebuild without one
+    // (highlight/settings change) resumes at the current page instead
+    // of a stale initialPage/pendingFraction from an earlier jump.
+    const startFraction = hasPendingStart.current ? pendingFraction.current : null;
+    const startPage = hasPendingStart.current
+      ? initialPage.current : pageRef.current.index;
+    hasPendingStart.current = false;
+    pendingFraction.current = null;
+    return buildHtml(startPage, startFraction);
     // page.index deliberately excluded: turning pages must not reload/repaginate
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buildHtml]);
+  }, [buildHtml]);
 
   const goChapter = useCallback((i, fraction, pageIdx) => {
+    // Same chapter: move inside the mounted WebView. Reloading the HTML
+    // for this (the old accidental behavior) is what looped/crashed.
+    const curBook = stateRef.current.book;
+    const targetCi = curBook ? epub.clampIndex(i, curBook.chapters.length) : -1;
+    if (curBook && targetCi >= 0 && targetCi === stateRef.current.chapterIndex
+        && webRef.current) {
+      hasPendingStart.current = false; pendingFraction.current = null;
+      if (fraction != null)
+        webRef.current.injectJavaScript(
+          `window.__goFraction(${epub.clamp01(fraction)});true;`);
+      else
+        webRef.current.injectJavaScript(
+          `window.__go(${Math.max(0, Math.floor(Number(pageIdx)) || 0)});true;`);
+      return;
+    }
     pendingFraction.current = fraction == null ? null : epub.clamp01(fraction);
     const safePage = Math.max(0, Math.floor(Number(pageIdx)) || 0);
     initialPage.current = safePage;
+    hasPendingStart.current = true;
+    pageRef.current = { index: safePage, count: Math.max(1, safePage + 1) };
     setChapterIndex((prev) => {
       const len = stateRef.current.book
         ? stateRef.current.book.chapters.length : 0;
@@ -480,15 +537,26 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
   }, [book, chapterIndex]);
 
   const jumpToFraction = useCallback((fraction, keepReturn) => {
-    if (!book) return;
+    if (!book || !isFinite(Number(fraction))) return;
+    // Throttle: slider completion can fire repeatedly / race the menu
+    // unmount; a burst of jumps (each reloading or re-transforming the
+    // huge chapter layer) crashed the native process at ~32%.
+    const now = Date.now();
+    const targetKey = Math.round(epub.clamp01(fraction) * 1000);
+    if (now - lastJumpRef.current.at < 400
+        && lastJumpRef.current.target === targetKey) return;
+    lastJumpRef.current = { at: now, target: targetKey };
+    try {
     if (keepReturn) setReturnPos({ chapterIndex, pageIndex: page.index,
       label: chapter ? chapter.text.slice(Math.floor(fracInChapter * chapter.text.length),
         Math.floor(fracInChapter * chapter.text.length) + 24) : '' });
-    const loc = epub.locateFraction(lengths, epub.clamp01(fraction));
-    loc.chapterIndex = Math.max(0, epub.clampIndex(loc.chapterIndex, book.chapters.length));
+    const loc = epub.jumpTarget(lengths, fraction);
+    if (!book.chapters[loc.chapterIndex]) return;
     if (loc.chapterIndex === chapterIndex && webRef.current)
-      webRef.current.injectJavaScript(`window.__goFraction(${loc.fractionInChapter});true;`);
+      webRef.current.injectJavaScript(
+        `window.__goFraction(${epub.clamp01(loc.fractionInChapter)});true;`);
     else goChapter(loc.chapterIndex, loc.fractionInChapter, 0);
+    } catch (e) { /* never let a jump take the reader down */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, chapterIndex, page.index, chapter, fracInChapter, goChapter]);
 
@@ -499,6 +567,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
       const norm = epub.normalizePageMessage(msg);
       if (!norm) return;
       const { index, count } = norm;
+      pageRef.current = { index, count };
       setPage((prev) => (prev.index === index && prev.count === count
         ? prev : { index, count }));
       setReaderReady(true); setLoadTimedOut(false);
@@ -637,8 +706,14 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
   };
   const updateSettings = (patch) => {
     // Keep reading position: re-layout lands on the same fraction.
-    pendingFraction.current = fracInChapter;
-    initialPage.current = page.index;
+    // Only layout-affecting patches rebuild the HTML; a pending start
+    // left by brightness/auto-page would be stale at the next rebuild.
+    if (['fontSize', 'lineHeight', 'margin', 'fontIndex', 'bgIndex']
+        .some((k) => k in patch)) {
+      pendingFraction.current = fracInChapter;
+      initialPage.current = page.index;
+      hasPendingStart.current = true;
+    }
     save({ ...store, settings: { ...settings, ...patch } });
   };
   const tocPageOf = (item) => {
