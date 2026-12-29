@@ -866,3 +866,146 @@ Object.assign(module.exports, { EXTRACT_SPEC_VERSION, extractTextV1, snapOffset,
   safeExtractPath, isInsideDir, extractFixedImagePath, fixedLayoutDecision,
   IMAGE_CACHE_BUDGET_BYTES, imageCachePlan, downsampleTarget, buildPageRanges,
   ackValidate, simulateTurns, simulateSlider });
+
+// --- Build17 self-heal: relative paths + extraction verification ---
+// iOS app-container UUIDs can change across updates, so any absolute
+// file:// URI persisted in AsyncStorage (legacy coverUri) may point at
+// a dead container. Persist only paths relative to documentDirectory
+// ("books/<id>/cover.jpg") and re-resolve against the CURRENT
+// documentDirectory on every launch.
+function toRelativeBookPath(value) {
+  if (typeof value !== 'string' || !value) return null;
+  let s = value;
+  try { s = decodeURI(s); } catch (e) { /* keep raw */ }
+  s = s.replace(/\\/g, '/');
+  const idx = s.indexOf('/books/');
+  if (idx >= 0) s = s.slice(idx + 1);
+  else if (s.startsWith('books/')) { /* already relative */ }
+  else return null;
+  const safe = safeExtractPath(s);
+  return safe && safe.startsWith('books/') ? safe : null;
+}
+function resolveBookUri(documentDirectory, relativePath) {
+  const rel = toRelativeBookPath(relativePath) ||
+    (typeof relativePath === 'string' && relativePath.startsWith('books/')
+      ? safeExtractPath(relativePath) : null);
+  if (!documentDirectory || !rel) return null;
+  const base = String(documentDirectory).endsWith('/')
+    ? String(documentDirectory) : String(documentDirectory) + '/';
+  return base + rel.split('/').map(encodeURIComponent).join('/');
+}
+// Migrate legacy absolute URIs in stored book metadata to relative
+// paths. Returns { books, changed, changedIds }; callers clear any
+// per-book failure flags for changedIds (a cover that "failed" only
+// because its container UUID died must be retried).
+function migrateBookMetaPaths(books) {
+  const pairs = [['coverUri', 'coverPath'], ['epubUri', 'epubPath'],
+    ['fileUri', 'epubPath'], ['extractDir', 'extractPath']];
+  let changed = false;
+  const changedIds = [];
+  const out = (books || []).map((b) => {
+    if (!b || typeof b !== 'object') return b;
+    let next = b;
+    for (const [oldKey, newKey] of pairs) {
+      if (b[oldKey] == null && b[newKey] == null) continue;
+      const rel = toRelativeBookPath(b[newKey]) || toRelativeBookPath(b[oldKey]);
+      if (rel && (b[newKey] !== rel || b[oldKey] != null)) {
+        if (next === b) next = { ...b };
+        next[newKey] = rel;
+        delete next[oldKey];
+      } else if (!rel && b[oldKey] != null && b[newKey] == null) {
+        // Unrecognisable legacy value: drop it rather than keep a
+        // dead absolute URI; openBook re-derives cover/epub paths
+        // from the book id.
+        if (next === b) next = { ...b };
+        delete next[oldKey];
+      }
+    }
+    if (next !== b) { changed = true; if (b.id) changedIds.push(b.id); }
+    return next;
+  });
+  return { books: out, changed, changedIds };
+}
+// Normalised in-EPUB path used both as extraction destination and as
+// chapter read path, so the two can never disagree (percent-encoded
+// zip entries vs decoded OPF hrefs, NFC/NFD, "." segments).
+function normalizeEpubPath(name) {
+  let s = String(name || '');
+  try { s = decodeURIComponent(s); } catch (e) { /* keep raw */ }
+  const safe = safeExtractPath(s);
+  return safe ? safe.normalize('NFC') : null;
+}
+// Plan extraction from zip entry names. requiredPaths are spine paths
+// that MUST exist after extraction; missing = required but absent
+// from the zip itself (re-extraction cannot fix those), rejected =
+// unsafe entry names (skipped, never written).
+function extractPlan(entryNames, requiredPaths) {
+  const byDest = new Map();
+  const rejected = [];
+  for (const name of entryNames || []) {
+    if (!name || String(name).endsWith('/')) continue;
+    const dest = normalizeEpubPath(name);
+    if (!dest) { rejected.push(name); continue; }
+    if (isSkippedEntry(dest)) continue; // __MACOSX/.DS_Store/mimetype
+    byDest.set(dest, { name, dest }); // last duplicate wins
+  }
+  const missing = [];
+  for (const req of requiredPaths || []) {
+    const norm = normalizeEpubPath(req);
+    if (!norm || !byDest.has(norm)) missing.push(req);
+  }
+  return { entries: [...byDest.values()], missing, rejected };
+}
+// Decide whether extracted files must be (re)written. The completion
+// marker alone is NOT proof: a chapter file can be missing/truncated
+// while the marker survives, which previously made the book
+// permanently unreadable ("is not readable" on every open).
+function needsReextract(state) {
+  const s = state || {};
+  if (!s.markerExists) return { reextract: true, reason: 'no-marker' };
+  if ((s.missingOnDisk || []).length)
+    return { reextract: true, reason: 'missing-on-disk' };
+  if ((s.sizeMismatch || []).length)
+    return { reextract: true, reason: 'size-mismatch' };
+  return { reextract: false, reason: 'verified' };
+}
+Object.assign(module.exports, { toRelativeBookPath, resolveBookUri,
+  migrateBookMetaPaths, normalizeEpubPath, extractPlan, needsReextract });
+
+// --- Build18 freeze avoidance: chunked conversion + extraction order ---
+// Converting 162 page images to base64 in one synchronous loop blocks
+// the JS thread (fixed-layout book froze on open). Conversion and
+// extraction are therefore chunked with event-loop yields, spine
+// files are written first, and for fixed-layout books only the spine
+// plus the first page images are awaited; the rest extract in the
+// background in page order.
+function base64ChunkRanges(totalBytes, chunkBytes) {
+  const total = Math.max(0, Math.floor(Number(totalBytes) || 0));
+  let chunk = Math.max(3, Math.floor(Number(chunkBytes) || 49152));
+  chunk -= chunk % 3; // base64 groups are 3 bytes; only last may pad
+  const ranges = [];
+  for (let start = 0; start < total; start += chunk)
+    ranges.push({ start, end: Math.min(total, start + chunk) });
+  return ranges;
+}
+function shouldYield(startedAt, now, budgetMs) {
+  return now - startedAt >= (budgetMs == null ? 8 : budgetMs);
+}
+const EXTRACT_SKIP = /(^|\/)(__MACOSX\/|\.DS_Store$)|^mimetype$/;
+function isSkippedEntry(dest) { return EXTRACT_SKIP.test(String(dest || '')); }
+// Priority paths first (in the given order), then the rest in their
+// original order. Entries are extractPlan entries {name, dest}.
+function extractionOrder(entries, priorityPaths) {
+  const rank = new Map();
+  (priorityPaths || []).forEach((p, i) => {
+    const norm = normalizeEpubPath(p);
+    if (norm && !rank.has(norm)) rank.set(norm, i);
+  });
+  return [...(entries || [])].sort((a, b) => {
+    const ra = rank.has(a.dest) ? rank.get(a.dest) : Infinity;
+    const rb = rank.has(b.dest) ? rank.get(b.dest) : Infinity;
+    return ra - rb; // stable sort keeps original order within a rank
+  });
+}
+Object.assign(module.exports, { base64ChunkRanges, shouldYield,
+  isSkippedEntry, extractionOrder });
