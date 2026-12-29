@@ -1009,3 +1009,63 @@ function extractionOrder(entries, priorityPaths) {
 }
 Object.assign(module.exports, { base64ChunkRanges, shouldYield,
   isSkippedEntry, extractionOrder });
+
+// --- Build20 direct-from-zip fallback ---
+// If extraction (or its verification) fails on device, the book must
+// still open: chapter XHTML and images are read straight from the
+// in-memory zip entries, with image references inlined as data URIs.
+// Nothing in this path depends on extracted files.
+function mimeForPath(path) {
+  const ext = String(path || '').split('.').pop().toLowerCase();
+  return {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+    bmp: 'image/bmp', avif: 'image/avif',
+  }[ext] || 'application/octet-stream';
+}
+// dest (normalised) -> raw zip entry name, same normalisation as
+// extraction, so spine paths find their entries even when the zip
+// stores percent-encoded or differently-normalised names.
+function zipIndex(entryNames) {
+  const index = {};
+  for (const entry of extractPlan(entryNames || [], []).entries)
+    index[entry.dest] = entry.name;
+  return index;
+}
+function zipEntryFor(index, path) {
+  const norm = normalizeEpubPath(path);
+  return norm && index ? (index[norm] || null) : null;
+}
+const RESOURCE_ATTR_RE =
+  /(<(?:img|image|source|input)\b[^>]*?\s(?:src|xlink:href|href)\s*=\s*)("([^"]*)"|'([^']*)')/gi;
+function resolveResourceRef(chapterPath, ref) {
+  const raw = String(ref || '').trim();
+  if (!raw || raw.startsWith('#') ||
+      /^(data:|https?:|javascript:|file:|blob:)/i.test(raw)) return null;
+  try {
+    return safeExtractPath(resolvePath(dirOf(chapterPath || ''), raw));
+  } catch (e) { return null; }
+}
+// Resolved in-book paths of every image-like reference in a chapter.
+function resourceRefsInChapter(xhtml, chapterPath) {
+  const out = [];
+  const seen = new Set();
+  String(xhtml || '').replace(RESOURCE_ATTR_RE, (whole, pre, quoted, dq, sq) => {
+    const resolved = resolveResourceRef(chapterPath, dq != null ? dq : sq);
+    if (resolved && !seen.has(resolved)) { seen.add(resolved); out.push(resolved); }
+    return whole;
+  });
+  return out;
+}
+// Replace image references with data URIs from dataUriByPath
+// (resolved path -> data URI). Unresolved references are left as-is.
+function applyDataUris(xhtml, chapterPath, dataUriByPath) {
+  return String(xhtml || '').replace(RESOURCE_ATTR_RE,
+    (whole, pre, quoted, dq, sq) => {
+      const resolved = resolveResourceRef(chapterPath, dq != null ? dq : sq);
+      const uri = resolved && dataUriByPath ? dataUriByPath[resolved] : null;
+      return uri ? pre + '"' + uri + '"' : whole;
+    });
+}
+Object.assign(module.exports, { mimeForPath, zipIndex, zipEntryFor,
+  resourceRefsInChapter, applyDataUris });
