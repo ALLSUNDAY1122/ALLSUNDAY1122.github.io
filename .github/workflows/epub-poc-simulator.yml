@@ -162,7 +162,7 @@ jobs:
           set -euo pipefail
           npm install --no-audit --no-fund
 
-- name: Pre-prebuild diagnostics
+      - name: Pre-prebuild diagnostics
         working-directory: .
         run: |
           git rev-parse HEAD
