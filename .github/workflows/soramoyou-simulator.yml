@@ -1,0 +1,38 @@
+name: soramoyou simulator check
+on:
+  workflow_dispatch:
+jobs:
+  simulator:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps
+        working-directory: soramoyou
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Prebuild iOS
+        working-directory: soramoyou
+        run: npx expo prebuild --platform ios --no-install
+      - name: Pod install
+        working-directory: soramoyou/ios
+        run: pod install
+      - name: Build for simulator
+        working-directory: soramoyou/ios
+        run: |
+          xcodebuild -workspace soramoyou.xcworkspace -scheme soramoyou -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Boot simulator and launch
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep -m1 'iPhone' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find soramoyou/ios/build -name 'soramoyou.app' -maxdepth 6 | head -1)
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" jp.allsunday1122.soramoyou
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot simulator.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshot
+          path: simulator.png
