@@ -137,7 +137,8 @@ export default function App() {
   const lastJumpRef = useRef({ at: 0, target: null }); // slider jump throttle
   const genRef = useRef(0); // v2: move generation, only newest commits
   const reloadTimesRef = useRef([]); // v2: content-process reload cap
-  const heavyTokenRef = useRef(0); // v2: one heavy job (open/extract)
+  const heavyTokenRef = useRef(0);
+  const filesRef = useRef(null); // chapter fallback source // v2: one heavy job (open/extract)
   const fixedTouchRef = useRef(null);
   const nextGen = () => { genRef.current = epub.nextGeneration(genRef.current); return genRef.current; };
 
@@ -232,7 +233,8 @@ export default function App() {
       const text = (p) => (files[p] ? strFromU8(files[p]) : null);
       const opfPath = epub.parseContainer(text('META-INF/container.xml'));
       const opf = epub.parseOpf(text(opfPath), opfPath);
-      const extractDir = await ensureExtracted(meta, files);
+      filesRef.current = files;
+      const extractDir = await ensureExtracted(meta, files).catch(() => BOOKS_DIR + meta.id + '/extracted/');
       if (heavy !== heavyTokenRef.current) return; // cancelled by newer open
       const metaFixed = epub.isFixedLayout(text(opfPath));
       const spine = opf.spine.filter((sp) => sp.linear);
@@ -310,8 +312,12 @@ export default function App() {
     let cancelled = false;
     FileSystem.readAsStringAsync(book.extractDir + chapter.path)
       .then((xhtml) => { if (!cancelled) setChapterHtml({ key: chapterKey, xhtml }); })
-      .catch((e) => { if (!cancelled) setReaderError(
-        { title: '章を読み込めませんでした', detail: String((e && e.message) || e) }); });
+      .catch((e) => {
+        const f = filesRef.current && filesRef.current[chapter.path];
+        if (f) { if (!cancelled) setChapterHtml({ key: chapterKey, xhtml: strFromU8(f) }); return; }
+        if (!cancelled) setReaderError(
+          { title: '章を読み込めませんでした', detail: String((e && e.message) || e) });
+      });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapterKey, isFixedImagePage]);
