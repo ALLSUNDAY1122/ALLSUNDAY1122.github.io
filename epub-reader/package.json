@@ -7,6 +7,11 @@
     "start": "expo start",
     "test": "node --test __tests__/*.test.js"
   },
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    }
+  },
   "dependencies": {
     "@react-native-async-storage/async-storage": "1.24.0",
     "@react-native-community/slider": "4.5.5",
