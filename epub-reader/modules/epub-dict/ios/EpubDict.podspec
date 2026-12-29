@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.license = 'MIT'
   s.author = 'morita'
   s.homepage = 'https://example.invalid/epub-reader'
-  s.platforms = { :ios => '15.5' }
+  s.platforms = { :ios => '15.1' }
   s.swift_version = '5.4'
   s.source = { git: '' }
   s.static_framework = true
