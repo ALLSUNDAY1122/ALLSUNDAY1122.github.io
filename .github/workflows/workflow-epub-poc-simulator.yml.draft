@@ -1,0 +1,391 @@
+# EPUB PoC — simulator verification workflow (DRAFT, do not commit as-is
+# under this name).
+#
+# Placement: rakumail creates this via the GitHub web editor as
+#   .github/workflows/epub-poc-simulator.yml
+# at the repository root. It assumes the repo layout epub-reader/ at
+# the root (same as epub-reader-ios-testflight.yml).
+#
+# Prerequisites that must already be pushed before dispatching:
+#   epub-reader/modules/epub-poc/   (Expo local module, this PoC)
+#   epub-reader/poc/harness.html, harness.js, sanitize.js,
+#   epub-reader/poc/generate-test-books.py
+#   epub-reader/poc/PocApp.js (PoC entry; this workflow copies it over
+#     App.js inside the CI workspace only, repo App.js is untouched.
+#     The harness matrix opens all five test books itself).
+#
+# Scope: simulator build + run + result assertion ONLY.
+# No TestFlight submission, no signing credentials/secrets, no charges.
+# foliate-js is readest/foliate-js (MIT) pinned by SHA below; Readest
+# app code (AGPL) is never cloned or copied.
+#
+# Unverified until first run: macos-26 runner availability and its
+# Xcode/simulator lineup, Expo autolinking discovering modules/epub-poc,
+# fetch/Range/CORS behaviour of epubpoc:// in WKWebView, and installing
+# an .app whose poc/ assets were copied in after the build (ad-hoc
+# re-signed). See poc/NATIVE-DESIGN.md.
+
+name: EPUB PoC Simulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      simulator_name:
+        description: "Simulator device name (empty = auto-pick first available iPhone)"
+        type: string
+        default: ""
+      result_timeout_seconds:
+        description: "Seconds to wait for poc-result.json"
+        type: string
+        default: "180"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epub-poc-simulator
+  cancel-in-progress: true
+
+jobs:
+  poc-simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: epub-reader
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      # Baked into the JS bundle at xcodebuild time; the App integration
+      # switches to the PoC screen when this is "1".
+      EXPO_PUBLIC_EPUB_POC: "1"
+      FOLIATE_REPO: "https://github.com/readest/foliate-js.git"
+      FOLIATE_SHA: "6170e9c19a7ae3d7bc76473d71e1df575eaf74a2"
+      ESBUILD_VERSION: "0.24.2"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Select Xcode and show toolchain
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "Selecting $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+          node --version
+          pod --version
+
+      - name: Preflight — PoC files present
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in \
+            modules/epub-poc/expo-module.config.json \
+            modules/epub-poc/index.js \
+            modules/epub-poc/ios/EpubPoc.podspec \
+            modules/epub-poc/ios/EpubPocModule.swift \
+            modules/epub-poc/ios/EpubPocView.swift \
+            poc/harness.html \
+            poc/harness.js \
+            poc/sanitize.js \
+            poc/generate-test-books.py \
+            poc/PocApp.js \
+            app.json package.json; do
+            if [ ! -f "$f" ]; then echo "MISSING: epub-reader/$f"; missing=1; fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "PoC prerequisites are not pushed yet; see workflow header."
+            exit 1
+          fi
+          grep -q "Content-Security-Policy" poc/harness.html \
+            || { echo "harness.html has no CSP meta"; exit 1; }
+          grep -q "epubpoc://book/" poc/harness.js \
+            || { echo "harness.js does not use the epubpoc://book/ route"; exit 1; }
+
+      - name: Clone foliate-js at pinned SHA and bundle single file
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none "$FOLIATE_REPO" "$RUNNER_TEMP/foliate-js"
+          git -C "$RUNNER_TEMP/foliate-js" checkout --detach "$FOLIATE_SHA"
+          ACTUAL_SHA="$(git -C "$RUNNER_TEMP/foliate-js" rev-parse HEAD)"
+          echo "foliate-js HEAD: $ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$FOLIATE_SHA"
+          # MIT license must travel with the bundled code.
+          ls "$RUNNER_TEMP/foliate-js" | grep -i '^license' \
+            || { echo "foliate-js LICENSE not found"; exit 1; }
+          grep -qi "mit" "$RUNNER_TEMP/foliate-js"/LICENSE* \
+            || { echo "foliate-js LICENSE does not mention MIT"; exit 1; }
+          mkdir -p poc/foliate-licenses
+          cp "$RUNNER_TEMP/foliate-js"/LICENSE* poc/foliate-licenses/
+          find "$RUNNER_TEMP/foliate-js" -maxdepth 3 \
+            \( -iname '*license*' -o -iname '*copying*' \) -type f \
+            -exec cp {} poc/foliate-licenses/ \; || true
+          ls -la poc/foliate-licenses/
+          # Side-effect entry: registering <foliate-view> is all the
+          # harness needs (it imports poc/foliate-bundle.js as a module).
+          printf 'import "%s/view.js"\n' "$RUNNER_TEMP/foliate-js" > "$RUNNER_TEMP/poc-entry.js"
+          npx --yes "esbuild@$ESBUILD_VERSION" "$RUNNER_TEMP/poc-entry.js" \
+            --bundle --format=esm --platform=browser --target=es2022 \
+            --outfile=poc/foliate-bundle.js --log-level=info
+          test -s poc/foliate-bundle.js
+          grep -q "foliate-view" poc/foliate-bundle.js \
+            || { echo "bundle does not contain foliate-view registration"; exit 1; }
+          ls -lh poc/foliate-bundle.js
+
+      - name: Generate test EPUBs
+        run: |
+          set -euo pipefail
+          python3 poc/generate-test-books.py poc/test-books
+          ls -lh poc/test-books/
+          for b in vertical horizontal fixed-rtl malicious broken; do
+            test -s "poc/test-books/$b.epub" \
+              || { echo "missing test book: $b.epub"; exit 1; }
+          done
+
+      - name: Install PoC entry (CI workspace only)
+        run: |
+          set -euo pipefail
+          cp poc/PocApp.js App.js
+          grep -q "EpubPocView" App.js
+
+      - name: Install JS dependencies
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+
+      - name: Expo prebuild (iOS)
+        run: |
+          set -euo pipefail
+          # Same icon handling as the existing TestFlight workflow.
+          if [ ! -f assets/icon.png ] && [ -f assets/icon.png.b64 ]; then
+            base64 -D -i assets/icon.png.b64 -o assets/icon.png
+          fi
+          npx expo prebuild --platform ios --no-install
+          ls ios/
+
+      - name: Pod install and verify EpubPoc autolinking
+        run: |
+          set -euo pipefail
+          cd ios && pod install
+          cd ..
+          if ! grep -q "EpubPoc" ios/Podfile.lock; then
+            echo "EpubPoc not in ios/Podfile.lock — Expo autolinking did"
+            echo "not discover modules/epub-poc. Stop and diagnose;"
+            echo "do not work around by editing the Podfile blindly."
+            grep -i "epub" ios/Podfile.lock || true
+            exit 1
+          fi
+          grep -A2 "EpubPoc" ios/Podfile.lock | head -20
+
+      - name: Pick simulator
+        env:
+          SIMULATOR_NAME_INPUT: ${{ inputs.simulator_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import json, os, subprocess, sys
+          wanted = os.environ.get("SIMULATOR_NAME_INPUT", "").strip()
+          out = subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "--json"])
+          devices_by_runtime = json.loads(out)["devices"]
+          candidates = []
+          for runtime in sorted(devices_by_runtime):
+              for d in devices_by_runtime[runtime]:
+                  if not d.get("isAvailable", True):
+                      continue
+                  if wanted and d["name"] != wanted:
+                      continue
+                  if not wanted and not d["name"].startswith("iPhone"):
+                      continue
+                  candidates.append((runtime, d["name"], d["udid"]))
+          if not candidates:
+              print(f"no available simulator (wanted={wanted!r})", file=sys.stderr)
+              subprocess.run(["xcrun", "simctl", "list", "devices", "available"])
+              sys.exit(1)
+          runtime, name, udid = candidates[-1]  # newest runtime, last match
+          print(f"simulator: {name} ({udid}) runtime={runtime}")
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"SIM_UDID={udid}\nSIM_NAME={name}\n")
+          PYEOF
+
+      - name: Build for simulator (Release, unsigned)
+        run: |
+          set -euo pipefail
+          WORKSPACE="$(ls ios/*.xcworkspace | head -1)"
+          SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
+          echo "workspace=$WORKSPACE scheme=$SCHEME simulator=$SIM_NAME ($SIM_UDID)"
+          mkdir -p poc-artifacts
+          # Release so the JS bundle is embedded (no Metro server in CI).
+          # CODE_SIGNING_ALLOWED=NO: simulator-only PoC, no credentials.
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=YES \
+            build 2>&1 | tee poc-artifacts/xcodebuild.log
+
+      - name: Copy poc assets into .app and ad-hoc re-sign
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator" \
+            -maxdepth 1 -name '*.app' | head -1)"
+          test -n "$APP_PATH"
+          echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+          # PoC shortcut: epubpoc://app/poc/... serves <App>.app/poc/.
+          # Production would ship poc/ as a bundle resource via a config
+          # plugin instead of copying after the build.
+          mkdir -p "$APP_PATH/poc"
+          rsync -a \
+            --exclude 'test-books' \
+            --exclude '__tests__' \
+            --exclude '*.draft' \
+            --exclude '*.md' \
+            --exclude '*.epub' \
+            --exclude 'generate-test-books.py' \
+            poc/ "$APP_PATH/poc/"
+          ls -R "$APP_PATH/poc"
+          test -s "$APP_PATH/poc/harness.html"
+          test -s "$APP_PATH/poc/foliate-bundle.js"
+          codesign --force --deep --sign - "$APP_PATH"
+          codesign --verify --deep "$APP_PATH" || true
+
+      - name: Boot simulator, install, seed test books, launch
+        run: |
+          set -euo pipefail
+          BUNDLE_ID="$(python3 -c \
+            "import json; print(json.load(open('app.json'))['expo']['ios']['bundleIdentifier'])")"
+          echo "BUNDLE_ID=$BUNDLE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          CONTAINER="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
+          echo "CONTAINER=$CONTAINER" >> "$GITHUB_ENV"
+          echo "app container: $CONTAINER"
+          mkdir -p "$CONTAINER/Documents/poc-books"
+          cp poc/test-books/*.epub "$CONTAINER/Documents/poc-books/"
+          rm -f "$CONTAINER/Documents/poc-result.json" \
+                "$CONTAINER/Documents/poc-native-events.jsonl"
+          ls -lh "$CONTAINER/Documents/poc-books/"
+          xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID"
+
+      - name: Wait for result and collect artifacts
+        continue-on-error: true
+        env:
+          RESULT_TIMEOUT: ${{ inputs.result_timeout_seconds }}
+        run: |
+          set -uo pipefail
+          mkdir -p poc-artifacts
+          RESULT="$CONTAINER/Documents/poc-result.json"
+          waited=0
+          while [ ! -s "$RESULT" ] && [ "$waited" -lt "$RESULT_TIMEOUT" ]; do
+            sleep 5
+            waited=$((waited + 5))
+            echo "waiting for poc-result.json (${waited}s/${RESULT_TIMEOUT}s)"
+          done
+          if [ -s "$RESULT" ]; then
+            echo "result arrived after ~${waited}s"
+            cp "$RESULT" poc-artifacts/poc-result.json
+            cat poc-artifacts/poc-result.json
+          else
+            echo "poc-result.json did not arrive within ${RESULT_TIMEOUT}s"
+          fi
+          if [ -f "$CONTAINER/Documents/poc-native-events.jsonl" ]; then
+            cp "$CONTAINER/Documents/poc-native-events.jsonl" poc-artifacts/
+            cat poc-artifacts/poc-native-events.jsonl
+          fi
+          xcrun simctl io "$SIM_UDID" screenshot poc-artifacts/screenshot.png || true
+          ls -R "$CONTAINER/Documents" > poc-artifacts/container-documents.txt || true
+          xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" || true
+          ls -lh poc-artifacts/
+
+      - name: Upload PoC artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: epub-poc-simulator
+          path: epub-reader/poc-artifacts/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Assert all harness checks passed
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import json, pathlib, sys
+
+          result_path = pathlib.Path("poc-artifacts/poc-result.json")
+          if not result_path.exists():
+              print("FAIL: poc-result.json missing (harness did not report).")
+              print("Check screenshot, native events and xcodebuild.log artifacts.")
+              sys.exit(1)
+          summary = json.loads(result_path.read_text())
+          results = summary.get("results") or []
+          by_name = {r.get("name"): r for r in results}
+          for r in results:
+              print(f"{'PASS' if r.get('pass') else 'FAIL'}  {r.get('name')}  {r.get('detail','')}")
+
+          required = [
+              "vertical:open", "vertical:dir-rtl",
+              "vertical:markers-monotonic", "vertical:no-large-gaps",
+              "vertical:slider-jump", "vertical:cfi-restore",
+              "vertical:font-max",
+              "horizontal:open", "horizontal:next",
+              "fixed:open", "fixed:dir-rtl", "fixed:page-rendered",
+              "fixed:next",
+              "malicious:no-script-exec", "malicious:book-opened",
+              "broken:rejected-with-error", "broken:recovery-open",
+          ]
+          failures = []
+          if summary.get("pass") is not True:
+              failures.append("summary.pass is not true")
+          if not results:
+              failures.append("results is empty")
+          for name in required:
+              if name not in by_name:
+                  failures.append(f"required check missing: {name}")
+              elif by_name[name].get("pass") is not True:
+                  failures.append(f"check failed: {name} ({by_name[name].get('detail','')})")
+          for r in results:
+              if str(r.get("name", "")).endswith(":exception"):
+                  failures.append(f"exception check present: {r.get('name')} ({r.get('detail','')})")
+              elif r.get("pass") is not True and r.get("name") not in required:
+                  failures.append(f"extra check failed: {r.get('name')}")
+
+          events_path = pathlib.Path("poc-artifacts/poc-native-events.jsonl")
+          if not events_path.exists():
+              failures.append("poc-native-events.jsonl missing")
+          else:
+              events = [json.loads(line) for line in
+                        events_path.read_text().splitlines() if line.strip()]
+              types = [e.get("type") for e in events]
+              print(f"native events: {types}")
+              if "load-finished" not in types:
+                  failures.append("native event load-finished missing")
+              # Informational only: the current harness matrix does not
+              # yet attempt external navigation or path traversal, so
+              # these are reported, not asserted. Add harness checks
+              # for both before treating the PoC gate as passed.
+              for t in ("navigation-blocked", "scheme-rejected"):
+                  print(f"native event {t}: {types.count(t)} occurrence(s)")
+
+          if failures:
+              print("FAIL:")
+              for f in failures:
+                  print(f"  - {f}")
+              sys.exit(1)
+          print(f"ALL PASS: {len(results)} checks, "
+                f"elapsedMs={summary.get('elapsedMs')}")
+          PYEOF
