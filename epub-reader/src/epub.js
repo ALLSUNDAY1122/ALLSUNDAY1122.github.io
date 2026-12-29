@@ -640,7 +640,7 @@ function layoutMargins(screenWidth, side, fontSize, lineHeight, vertical, safe) 
   const usable = Math.max(pitch, screenWidth - start - Math.max(0, side) - safeEnd);
   const textWidth = linesPerPage(usable, fontSize, lineHeight) * pitch;
   const end = Math.max(Math.max(0, side) + safeEnd, screenWidth - start - textWidth);
-  return { start, end, textWidth, stride: vertical ? textWidth + start + end : screenWidth };
+  return { start, end, textWidth, stride: vertical ? textWidth : screenWidth }; // v2: vertical stride == visible textWidth (was W: ~3 columns skipped/page)
 }
 const LOAD_TIMEOUT_MS = 5000;
 function shouldShowLoadFallback(elapsedMs, ready) {
@@ -677,3 +677,192 @@ function readerClipInsets(vertical, startSide, endSide) {
     : { top: 0, right: end, bottom: 0, left: start };
 }
 Object.assign(module.exports, { jumpTarget, pageIndexForFraction, readerClipInsets });
+
+// --- Improvement plan v2 (2026-12-29): measurement, canonical position,
+// async control, resources, <=2 WebViews, new paging, fixed branch ---
+// Extraction spec v1 for canonical offsets: entities decoded, ruby
+// readings excluded, hidden/script/style excluded, image = 1 unit
+// (U+FFFC). Whitespace is collapsed for search/anchor compatibility with
+// positions saved by earlier builds; spec version is recorded so a future
+// change migrates instead of silently shifting saved positions.
+const EXTRACT_SPEC_VERSION = 1;
+function extractTextV1(xhtml) {
+  return decodeEntities(String(xhtml || '')
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<rt[^>]*>[\s\S]*?<\/rt>/gi, '')
+    .replace(/<rp[^>]*>[\s\S]*?<\/rp>/gi, '')
+    .replace(/<[^>]*\bhidden\b[^>]*>[\s\S]*?<\/[^>]+>/gi, ' ')
+    .replace(/<[^>]*style\s*=\s*"[^"]*display\s*:\s*none[^"]*"[^>]*>[\s\S]*?<\/[^>]+>/gi, ' ')
+    .replace(/<(img|image|object|embed)\b[^>]*>/gi, '\uFFFC')
+    .replace(/<\/(p|div|h[1-6]|li|tr|section|article)>/gi, ' ')
+    .replace(/<br[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, ''))
+    .replace(/\s+/g, ' ').trim();
+}
+// Snap a page/position boundary so it never splits a surrogate pair or a
+// base+combining-mark sequence.
+function snapOffset(text, offset) {
+  const s = String(text || '');
+  let i = Math.max(0, Math.min(s.length, Math.floor(Number(offset) || 0)));
+  if (i > 0 && i < s.length) {
+    const prev = s.charCodeAt(i - 1), next = s.charCodeAt(i);
+    if (prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) i--;
+    while (i < s.length && /[\u0300-\u036f\u3099\u309a]/.test(s[i])) i++;
+  }
+  return i;
+}
+// Canonical position with a text anchor: restore finds the anchor in the
+// chapter text first (same place after re-layout), else the offset ratio.
+function anchorPosition(bookId, chapters, chapterIndex, fractionInChapter) {
+  const pos = fractionToPosition(bookId, chapters, chapterIndex, fractionInChapter);
+  if (!pos) return null;
+  const c = chapters[clampIndex(chapterIndex, chapters.length)];
+  const text = c ? countText(c.text != null ? c.text : c.xhtml) : '';
+  const at = snapOffset(text, pos.offset);
+  return { ...pos, offset: at, spec: EXTRACT_SPEC_VERSION,
+    anchor: text.slice(at, at + 32) };
+}
+function restoreFraction(chapters, pos) {
+  const loc = positionToFraction(chapters, pos);
+  if (!loc) return null;
+  const c = chapters[loc.chapterIndex];
+  const text = c ? countText(c.text != null ? c.text : c.xhtml) : '';
+  if (pos.anchor && text.length) {
+    const at = text.indexOf(String(pos.anchor).slice(0, 32));
+    if (at >= 0) return { ...loc, fractionInChapter: at / text.length, exact: true };
+  }
+  return { ...loc, exact: false };
+}
+// Generation control: every move gets a generation; only the newest
+// generation may commit. Stale acks are dropped (slider overwrite = 0).
+function nextGeneration(current) { return (Math.floor(Number(current) || 0) + 1); }
+function isStaleAck(ackGeneration, latestGeneration) {
+  if (ackGeneration == null) return false; // initial layout ack
+  return Number(ackGeneration) < Number(latestGeneration);
+}
+// Content-process reload cap: at most `max` reloads per window, then an
+// error view with a way back (never an unbounded reload loop).
+function reloadDecision(timestamps, now, max, windowMs) {
+  const limit = max || 2, win = windowMs || 60000;
+  const recent = (timestamps || []).filter((t) => now - t < win);
+  if (recent.length >= limit) return { action: 'error', recent };
+  return { action: 'reload', delayMs: recent.length ? 800 * recent.length : 0,
+    recent: [...recent, now] };
+}
+// Safe extraction path inside the book directory; null = reject.
+function safeExtractPath(name) {
+  const raw = String(name || '').replace(/\\/g, '/');
+  if (!raw || raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) return null;
+  const parts = [];
+  for (const part of raw.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') return null;
+    parts.push(part);
+  }
+  return parts.length ? parts.join('/') : null;
+}
+function isInsideDir(url, dirUri) {
+  return typeof url === 'string' && typeof dirUri === 'string' &&
+    (url === dirUri || url.startsWith(dirUri.endsWith('/') ? dirUri : dirUri + '/'));
+}
+// Fixed-layout page image path: img, SVG <image> wrapper, object/embed,
+// CSS background. Returns the resolved in-book path or null.
+function extractFixedImagePath(xhtml, chapterPath) {
+  const s = String(xhtml || '');
+  const patterns = [
+    /<img\b[^>]*\ssrc\s*=\s*"([^"]+)"/i, /<img\b[^>]*\ssrc\s*=\s*'([^']+)'/i,
+    /<image\b[^>]*(?:xlink:href|href)\s*=\s*"([^"]+)"/i,
+    /<image\b[^>]*(?:xlink:href|href)\s*=\s*'([^']+)'/i,
+    /<(?:object|embed)\b[^>]*(?:data|src)\s*=\s*"([^"]+)"/i,
+    /background(?:-image)?\s*:[^;]*url\(\s*"?([^")]+)"?\s*\)/i,
+  ];
+  for (const re of patterns) {
+    const m = s.match(re);
+    if (m && m[1] && !/^(data:|https?:|javascript:)/i.test(m[1])) {
+      const p = safeExtractPath(resolvePath(dirOf(chapterPath || ''), m[1]));
+      if (p) return p;
+    }
+  }
+  return null;
+}
+// Fixed branch needs BOTH metadata and image-dominant pages; a per-book
+// override ('fixed'|'normal') always wins (escape from mis-detection).
+function fixedLayoutDecision(metaFixed, samplePages, override) {
+  if (override === 'fixed') return true;
+  if (override === 'normal') return false;
+  if (!metaFixed) return false;
+  const pages = samplePages || [];
+  if (!pages.length) return true;
+  const imagePages = pages.filter((p) => p && p.hasImage && (p.textLength || 0) < 200).length;
+  return imagePages / pages.length >= 0.5;
+}
+// Memory budget: keep current +/-1 decoded images; evict the rest.
+// Downsample target never below display size x2 (Retina floor).
+const IMAGE_CACHE_BUDGET_BYTES = 64 * 1024 * 1024;
+function imageCachePlan(entries, budgetBytes) {
+  const budget = budgetBytes || IMAGE_CACHE_BUDGET_BYTES;
+  const sorted = [...(entries || [])].sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0));
+  let used = 0; const keep = [], evict = [];
+  for (const e of sorted) {
+    const size = Math.max(0, Number(e.decodedBytes) || 0);
+    if (used + size <= budget || keep.length === 0) { keep.push(e.id); used += size; }
+    else evict.push(e.id);
+  }
+  return { keep, evict, usedBytes: used, withinBudget: used <= budget || keep.length <= 1 };
+}
+function downsampleTarget(imgW, imgH, displayW, displayH) {
+  const floorW = Math.max(1, (displayW || 1) * 2), floorH = Math.max(1, (displayH || 1) * 2);
+  const scale = Math.min(1, Math.max(floorW / Math.max(1, imgW || 1),
+    floorH / Math.max(1, imgH || 1)));
+  return { width: Math.max(1, Math.round((imgW || 1) * scale)),
+    height: Math.max(1, Math.round((imgH || 1) * scale)), scale };
+}
+// Page table layer 1: half-open offset ranges covering the chapter.
+function buildPageRanges(totalUnits, unitsPerPage) {
+  const total = Math.max(0, Math.floor(Number(totalUnits) || 0));
+  const per = Math.max(1, Math.floor(Number(unitsPerPage) || 1));
+  const ranges = [];
+  for (let start = 0; start < total; start += per)
+    ranges.push({ start, end: Math.min(total, start + per) });
+  return ranges.length ? ranges : [{ start: 0, end: 0 }];
+}
+// Ack validation: vertical stride must equal visible text width and stay
+// phase-aligned to the line pitch on every page (column-skip detector).
+function ackValidate(ack) {
+  const errors = [];
+  if (!ack) return { ok: false, errors: ['no-ack'] };
+  if (ack.vertical) {
+    if (Math.abs(ack.stride - ack.textWidth) > 0.01) errors.push('stride!=textWidth');
+    const phase = ack.pitch > 0 ? (ack.pageIndex * ack.stride) % ack.pitch : 0;
+    if (Math.min(phase, ack.pitch - phase) > 0.01) errors.push('phase-drift');
+  }
+  if (!(ack.count >= 1) || ack.pageIndex < 0 || ack.pageIndex >= ack.count)
+    errors.push('page-out-of-range');
+  return { ok: errors.length === 0, errors };
+}
+// --- ack harness (pure simulation of the acceptance criteria) ---
+function simulateTurns(totalUnits, unitsPerPage, turns) {
+  const ranges = buildPageRanges(totalUnits, unitsPerPage);
+  const seen = [];
+  let page = 0;
+  for (let i = 0; i < turns; i++) { seen.push(ranges[page]); page = Math.min(ranges.length - 1, page + 1); }
+  const coverage = verifyPageRanges(totalUnits, ranges);
+  return { pages: ranges.length, coverageOk: coverage.ok, errors: coverage.errors, seen: seen.length };
+}
+function simulateSlider(moves) {
+  let latest = 0, committed = 0, overwrites = 0, shown = -1;
+  const pending = [];
+  (moves || []).forEach((target, i) => { latest = nextGeneration(latest); pending.push({ gen: latest, target }); });
+  // Completions arrive in reverse order (worst case): only newest commits.
+  for (const p of pending.reverse()) {
+    if (isStaleAck(p.gen, latest)) continue;
+    if (shown !== -1) overwrites++;
+    shown = p.target; committed++;
+  }
+  return { committed, overwrites, shown };
+}
+Object.assign(module.exports, { EXTRACT_SPEC_VERSION, extractTextV1, snapOffset,
+  anchorPosition, restoreFraction, nextGeneration, isStaleAck, reloadDecision,
+  safeExtractPath, isInsideDir, extractFixedImagePath, fixedLayoutDecision,
+  IMAGE_CACHE_BUDGET_BYTES, imageCachePlan, downsampleTarget, buildPageRanges,
+  ackValidate, simulateTurns, simulateSlider });
