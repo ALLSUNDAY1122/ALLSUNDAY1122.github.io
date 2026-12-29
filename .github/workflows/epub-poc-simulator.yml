@@ -134,7 +134,7 @@ jobs:
           # harness needs (it imports poc/foliate-bundle.js as a module).
           printf 'import "%s/view.js"\n' "$RUNNER_TEMP/foliate-js" > "$RUNNER_TEMP/poc-entry.js"
           npx --yes "esbuild@$ESBUILD_VERSION" "$RUNNER_TEMP/poc-entry.js" \
-            --bundle --format=esm --platform=browser --target=es2022 \
+            --bundle --format=esm --platform=browser --target=es2022 --external:@pdfjs/pdf.min.mjs \
             --outfile=poc/foliate-bundle.js --log-level=info
           test -s poc/foliate-bundle.js
           grep -q "foliate-view" poc/foliate-bundle.js \
