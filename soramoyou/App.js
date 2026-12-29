@@ -1,0 +1,367 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as Location from 'expo-location';
+import * as SecureStore from 'expo-secure-store';
+import { Accelerometer } from 'expo-sensors';
+import ProfileWebView from './modules/profile-webview/src/ProfileWebView';
+
+// そらもよう: weather app with a privacy browser behind biometric unlock.
+// All private data stays on device. No external transmission except
+// Open-Meteo weather fetch and the web pages the user opens.
+
+const DEFAULT_SERVICES = [
+  { id: 'svc1', name: 'Tinder', url: 'https://tinder.com' },
+  { id: 'svc2', name: 'cocoa', url: 'https://cocoa.app' },
+  { id: 'svc3', name: 'Pairs', url: 'https://pairs.lv' },
+  { id: 'svc4', name: 'X', url: 'https://x.com' },
+];
+
+const WMO = {
+  0: '快晴', 1: '晴れ', 2: '晴れ時々曇り', 3: '曇り', 45: '霧', 48: '霧',
+  51: '霧雨', 53: '霧雨', 55: '霧雨', 61: '小雨', 63: '雨', 65: '大雨',
+  71: '小雪', 73: '雪', 75: '大雪', 80: 'にわか雨', 81: 'にわか雨',
+  82: '豪雨', 95: '雷雨', 96: '雷雨', 99: '雷雨',
+};
+
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+export default function App() {
+  const [weather, setWeather] = useState(null);
+  const [place, setPlace] = useState('東京');
+  const [unlocked, setUnlocked] = useState(false);
+  const [covered, setCovered] = useState(false); // app-switcher cover
+  const [services, setServices] = useState(DEFAULT_SERVICES);
+  const [active, setActive] = useState(null);
+  const [profiles, setProfiles] = useState({});
+  const [passcodeMode, setPasscodeMode] = useState(null); // 'set' | 'enter'
+  const [pin, setPin] = useState('');
+  const [failCount, setFailCount] = useState(0);
+  const [lockUntil, setLockUntil] = useState(0);
+  const [newName, setNewName] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const lastShake = useRef(0);
+
+  // ---- weather (Open-Meteo, no key) ----
+  useEffect(() => {
+    (async () => {
+      let lat = 35.68, lon = 139.69;
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          const pos = await Location.getCurrentPositionAsync({});
+          lat = pos.coords.latitude; lon = pos.coords.longitude;
+          setPlace('現在地');
+        }
+      } catch (e) { /* keep Tokyo */ }
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+          '&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m' +
+          '&hourly=temperature_2m,precipitation_probability,weather_code' +
+          '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+          '&timezone=auto&forecast_days=7';
+        const res = await fetch(url);
+        setWeather(await res.json());
+      } catch (e) { /* offline: show placeholder */ }
+    })();
+  }, []);
+
+  // ---- persisted services / profiles ----
+  useEffect(() => {
+    (async () => {
+      const s = await SecureStore.getItemAsync('services');
+      if (s) setServices(JSON.parse(s));
+      const p = await SecureStore.getItemAsync('profiles');
+      if (p) setProfiles(JSON.parse(p));
+    })();
+  }, []);
+
+  const saveServices = async (list) => {
+    setServices(list);
+    await SecureStore.setItemAsync('services', JSON.stringify(list));
+  };
+
+  const profileFor = async (serviceId) => {
+    if (profiles[serviceId]) return profiles[serviceId];
+    const id = uuid();
+    const next = { ...profiles, [serviceId]: id };
+    setProfiles(next);
+    await SecureStore.setItemAsync('profiles', JSON.stringify(next));
+    return id;
+  };
+
+  // ---- lock / cover on background, re-auth on return ----
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'inactive' || state === 'background') {
+        setCovered(true);
+        setUnlocked(false);
+        setActive(null);
+      } else if (state === 'active') {
+        setCovered(false);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  // ---- shake to return to weather ----
+  useEffect(() => {
+    if (!unlocked) return undefined;
+    Accelerometer.setUpdateInterval(150);
+    const sub = Accelerometer.addListener(({ x, y, z }) => {
+      const mag = Math.sqrt(x * x + y * y + z * z);
+      const now = Date.now();
+      if (mag > 1.9 && now - lastShake.current > 800) {
+        lastShake.current = now;
+        setUnlocked(false);
+        setActive(null);
+      }
+    });
+    return () => sub.remove();
+  }, [unlocked]);
+
+  // ---- entry: long-press title -> Face ID / passcode ----
+  const tryUnlock = async () => {
+    if (Date.now() < lockUntil) return;
+    const has = await LocalAuthentication.hasHardwareAsync();
+    const enrolled = await LocalAuthentication.isEnrolledAsync();
+    if (has && enrolled) {
+      const r = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'プライバシーブラウザを開く',
+        fallbackLabel: 'パスコードを使う',
+        disableDeviceFallback: true,
+      });
+      if (r.success) { setFailCount(0); setUnlocked(true); return; }
+    }
+    const saved = await SecureStore.getItemAsync('passcode');
+    setPin('');
+    setPasscodeMode(saved ? 'enter' : 'set');
+  };
+
+  const submitPin = async () => {
+    if (passcodeMode === 'set') {
+      if (pin.length < 4) return;
+      await SecureStore.setItemAsync('passcode', pin);
+      setPasscodeMode(null); setUnlocked(true); return;
+    }
+    const saved = await SecureStore.getItemAsync('passcode');
+    if (pin === saved) {
+      setFailCount(0); setPasscodeMode(null); setUnlocked(true);
+    } else {
+      const n = failCount + 1;
+      setFailCount(n); setPin('');
+      if (n >= 5) { setLockUntil(Date.now() + 60_000); setPasscodeMode(null); }
+    }
+  };
+
+  const openService = async (svc) => {
+    const profileId = await profileFor(svc.id);
+    setActive({ ...svc, profileId });
+  };
+
+  // ---- cover (app switcher / inactive) ----
+  if (covered) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <Text style={styles.coverIcon}>🌤️</Text>
+        <Text style={styles.title}>そらもよう</Text>
+      </View>
+    );
+  }
+
+  // ---- passcode ----
+  if (passcodeMode) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <Text style={styles.title}>
+          {passcodeMode === 'set' ? 'パスコードを設定' : 'パスコードを入力'}
+        </Text>
+        <TextInput
+          style={styles.pinInput} value={pin} onChangeText={setPin}
+          keyboardType="number-pad" secureTextEntry maxLength={8}
+          placeholder="4桁以上" placeholderTextColor="#8aa"
+        />
+        <Pressable style={styles.button} onPress={submitPin}>
+          <Text style={styles.buttonText}>開く</Text>
+        </Pressable>
+        <Pressable onPress={() => setPasscodeMode(null)}>
+          <Text style={styles.link}>キャンセル</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // ---- private browser ----
+  if (unlocked) {
+    if (active) {
+      return (
+        <View style={styles.root}>
+          <View style={styles.browserBar}>
+            <Pressable onPress={() => setActive(null)}>
+              <Text style={styles.link}>‹ 一覧</Text>
+            </Pressable>
+            <Text style={styles.browserTitle}>{active.name}</Text>
+            <Pressable onPress={() => { setUnlocked(false); setActive(null); }}>
+              <Text style={styles.link}>天気へ</Text>
+            </Pressable>
+          </View>
+          <ProfileWebView
+            style={{ flex: 1 }}
+            profileId={active.profileId}
+            url={active.url}
+          />
+        </View>
+      );
+    }
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.pad}>
+        <Text style={styles.title}>プライバシーブラウザ</Text>
+        {services.map((svc) => (
+          <View key={svc.id} style={styles.serviceRow}>
+            <Pressable style={{ flex: 1 }} onPress={() => openService(svc)}>
+              <Text style={styles.serviceName}>{svc.name}</Text>
+            </Pressable>
+            <Pressable onPress={() => saveServices(services.filter((s) => s.id !== svc.id))}>
+              <Text style={styles.delete}>削除</Text>
+            </Pressable>
+          </View>
+        ))}
+        <Text style={styles.section}>サイトを追加</Text>
+        <TextInput style={styles.input} value={newName} onChangeText={setNewName} placeholder="名前" placeholderTextColor="#8aa" />
+        <TextInput style={styles.input} value={newUrl} onChangeText={setNewUrl} placeholder="https://example.com" placeholderTextColor="#8aa" autoCapitalize="none" />
+        <Pressable
+          style={styles.button}
+          onPress={() => {
+            if (!newName.trim() || !newUrl.trim()) return;
+            const url = newUrl.startsWith('http') ? newUrl.trim() : `https://${newUrl.trim()}`;
+            saveServices([...services, { id: uuid(), name: newName.trim(), url }]);
+            setNewName(''); setNewUrl('');
+          }}
+        >
+          <Text style={styles.buttonText}>追加</Text>
+        </Pressable>
+        <Pressable style={[styles.button, styles.secondary]} onPress={() => setUnlocked(false)}>
+          <Text style={styles.buttonText}>ロックして天気へ戻る</Text>
+        </Pressable>
+      </ScrollView>
+    );
+  }
+
+  // ---- weather (decoy / normal screen) ----
+  const cur = weather?.current;
+  const hourly = weather?.hourly;
+  const daily = weather?.daily;
+  const nowHour = new Date().getHours();
+  return (
+    <ScrollView style={styles.root} contentContainerStyle={styles.pad}>
+      <StatusBar style="dark" />
+      <Pressable onLongPress={tryUnlock} delayLongPress={700}>
+        <Text style={styles.title}>そらもよう</Text>
+      </Pressable>
+      <Text style={styles.place}>{place}</Text>
+      {cur ? (
+        <>
+          <Text style={styles.temp}>{Math.round(cur.temperature_2m)}°</Text>
+          <Text style={styles.cond}>
+            {WMO[cur.weather_code] ?? ''}　湿度 {cur.relative_humidity_2m}%　風速 {cur.wind_speed_10m} km/h
+          </Text>
+        </>
+      ) : (
+        <Text style={styles.cond}>天気を取得しています…</Text>
+      )}
+
+      {hourly && (
+        <>
+          <Text style={styles.section}>時間別</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {hourly.time.slice(nowHour, nowHour + 24).map((t, i) => (
+              <View key={t} style={styles.hourCard}>
+                <Text style={styles.hour}>{t.slice(11, 16)}</Text>
+                <Text style={styles.hourTemp}>{Math.round(hourly.temperature_2m[nowHour + i])}°</Text>
+                <Text style={styles.rain}>☔ {hourly.precipitation_probability?.[nowHour + i] ?? '-'}%</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </>
+      )}
+
+      {daily && (
+        <>
+          <Text style={styles.section}>週間</Text>
+          {daily.time.map((d, i) => (
+            <View key={d} style={styles.dayRow}>
+              <Text style={styles.day}>{d.slice(5).replace('-', '/')}</Text>
+              <Text style={styles.dayCond}>{WMO[daily.weather_code[i]] ?? ''}</Text>
+              <Text style={styles.rain}>☔ {daily.precipitation_probability_max?.[i] ?? '-'}%</Text>
+              <Text style={styles.dayTemp}>
+                {Math.round(daily.temperature_2m_min[i])}° / {Math.round(daily.temperature_2m_max[i])}°
+              </Text>
+            </View>
+          ))}
+        </>
+      )}
+      <Text style={styles.credit}>天気データ: Open-Meteo</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#eef6fb' },
+  pad: { padding: 20, paddingTop: 64, paddingBottom: 48 },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  coverIcon: { fontSize: 64 },
+  title: { fontSize: 30, fontWeight: '800', color: '#17384d' },
+  place: { fontSize: 16, color: '#4a6b80', marginTop: 4 },
+  temp: { fontSize: 84, fontWeight: '200', color: '#17384d', marginTop: 12 },
+  cond: { fontSize: 16, color: '#33566b' },
+  section: { fontSize: 17, fontWeight: '700', color: '#17384d', marginTop: 28, marginBottom: 10 },
+  hourCard: {
+    backgroundColor: '#fff', borderRadius: 14, padding: 12, marginRight: 8,
+    alignItems: 'center', minWidth: 68,
+  },
+  hour: { color: '#4a6b80', fontSize: 13 },
+  hourTemp: { fontSize: 20, fontWeight: '700', color: '#17384d', marginVertical: 4 },
+  rain: { color: '#2b7fb8', fontSize: 13 },
+  dayRow: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
+    borderRadius: 12, padding: 12, marginBottom: 8, gap: 12,
+  },
+  day: { fontWeight: '700', color: '#17384d', width: 52 },
+  dayCond: { flex: 1, color: '#33566b' },
+  dayTemp: { color: '#17384d', fontWeight: '600' },
+  credit: { color: '#8aa5b5', fontSize: 12, marginTop: 24 },
+  serviceRow: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
+    borderRadius: 14, padding: 16, marginTop: 12,
+  },
+  serviceName: { fontSize: 18, fontWeight: '700', color: '#17384d' },
+  delete: { color: '#c62828', fontWeight: '600' },
+  input: {
+    backgroundColor: '#fff', borderRadius: 12, padding: 14, marginTop: 10,
+    fontSize: 16, color: '#17384d',
+  },
+  pinInput: {
+    backgroundColor: '#fff', borderRadius: 12, padding: 14, width: 220,
+    fontSize: 22, textAlign: 'center', color: '#17384d',
+  },
+  button: {
+    backgroundColor: '#2b7fb8', borderRadius: 14, padding: 15,
+    alignItems: 'center', marginTop: 16,
+  },
+  secondary: { backgroundColor: '#5b7d92' },
+  buttonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  link: { color: '#2b7fb8', fontWeight: '700', fontSize: 16, padding: 8 },
+  browserBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingTop: 52, paddingHorizontal: 12, paddingBottom: 8, backgroundColor: '#eef6fb',
+  },
+  browserTitle: { fontWeight: '800', color: '#17384d', fontSize: 16 },
+});
