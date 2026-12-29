@@ -59,6 +59,7 @@ export default function App() {
   const [freeServiceId, setFreeServiceId] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [proPrice, setProPrice] = useState('¥980');
   const [newName, setNewName] = useState('');
   const [newUrl, setNewUrl] = useState('');
@@ -177,6 +178,7 @@ export default function App() {
       const r = await LocalAuthentication.authenticateAsync({
         promptMessage: 'プライバシーブラウザを開く',
         fallbackLabel: 'パスコードを使う',
+        cancelLabel: 'キャンセル',
         disableDeviceFallback: true,
       });
       if (r.success) { setFailCount(0); setUnlocked(true); return; }
@@ -333,6 +335,9 @@ export default function App() {
     return (
       <ScrollView style={styles.root} contentContainerStyle={styles.pad}>
         <Text style={styles.title}>プライバシーブラウザ</Text>
+        <Text style={styles.paywallText}>
+          {pro ? '購入済み（無制限）' : '未購入（無料1件まで）'}
+        </Text>
         {services.map((svc) => (
           <View key={svc.id} style={styles.serviceRow}>
             <Pressable style={{ flex: 1 }} onPress={() => openService(svc)}>
@@ -357,21 +362,42 @@ export default function App() {
         >
           <Text style={styles.buttonText}>追加</Text>
         </Pressable>
-        <Text style={styles.section}>設定</Text>
-        {pro ? (
-          <Text style={styles.paywallText}>プライバシーブラウザ Pro 購入済み（全サービス解放中）</Text>
-        ) : (
-          <>
-            <Pressable style={styles.button} onPress={() => setShowPaywall(true)}>
-              <Text style={styles.buttonText}>Proを購入（{proPrice} 買い切り）</Text>
-            </Pressable>
-            <Pressable style={[styles.button, styles.secondary]} onPress={restorePro}>
-              <Text style={styles.buttonText}>購入を復元</Text>
-            </Pressable>
-          </>
-        )}
         <Pressable style={[styles.button, styles.secondary]} onPress={() => setUnlocked(false)}>
           <Text style={styles.buttonText}>ロックして天気へ戻る</Text>
+        </Pressable>
+      </ScrollView>
+    );
+  }
+
+  // ---- external settings (from weather screen) ----
+  if (showSettings) {
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.pad}>
+        <Text style={styles.title}>設定</Text>
+        <Text style={styles.section}>プライバシーブラウザ Pro</Text>
+        <Text style={styles.paywallText}>
+          {pro ? '購入済み（無制限）' : `未購入（無料1件まで／Pro ${proPrice} 買い切り）`}
+        </Text>
+        {!pro && (
+          <Pressable style={styles.button} onPress={buyPro}>
+            <Text style={styles.buttonText}>Proを購入（{proPrice} 買い切り）</Text>
+          </Pressable>
+        )}
+        <Pressable style={[styles.button, styles.secondary]} onPress={restorePro}>
+          <Text style={styles.buttonText}>購入を復元</Text>
+        </Pressable>
+        <Text style={styles.section}>使い方</Text>
+        <Text style={styles.paywallText}>
+          天気画面で「そらもよう」を長押しし、Face ID／パスコードでプライバシーブラウザを開きます。サイトごとにプロファイルが分離され、データは端末内のみに保存されます。
+        </Text>
+        <Pressable onPress={() => Linking.openURL('https://allsunday1122.github.io/soramoyou/terms.html')}>
+          <Text style={styles.link}>利用規約</Text>
+        </Pressable>
+        <Pressable onPress={() => Linking.openURL('https://allsunday1122.github.io/soramoyou/privacy.html')}>
+          <Text style={styles.link}>プライバシーポリシー</Text>
+        </Pressable>
+        <Pressable style={[styles.button, styles.secondary]} onPress={() => setShowSettings(false)}>
+          <Text style={styles.buttonText}>天気へ戻る</Text>
         </Pressable>
       </ScrollView>
     );
@@ -385,13 +411,22 @@ export default function App() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.pad}>
       <StatusBar style="dark" />
-      <Pressable onLongPress={tryUnlock} delayLongPress={700}>
-        <Text style={styles.title}>そらもよう</Text>
-      </Pressable>
+      <View style={styles.headerRow}>
+        <Pressable onLongPress={tryUnlock} delayLongPress={700}>
+          <Text style={styles.title}>そらもよう</Text>
+        </Pressable>
+        <Pressable style={styles.settingsButton} onPress={() => setShowSettings(true)}>
+          <Text style={styles.settingsButtonText}>⚙️ 設定</Text>
+        </Pressable>
+      </View>
       {showGuide && (
         <View style={styles.guideCard}>
-          <Text style={styles.paywallText}>
-            鍵付きプライバシーブラウザは、「そらもよう」を長押しすると開きます。Face ID／パスコードでロック解除できます。
+          <Text style={styles.guideTitle}>🔒 鍵付きプライバシーブラウザ</Text>
+          <Text style={styles.guideBig}>
+            「そらもよう」を長押しすると開きます
+          </Text>
+          <Text style={[styles.paywallText, { color: '#d7e9f4' }]}>
+            Face ID／パスコードでロック解除。サイトごとにプロファイルを分離し、Cookieやログイン状態が混ざりません。データは端末内のみに保存され、シェイクですぐ天気画面へ戻れます。無料では1件まで、買い切りで全件解放されます。
           </Text>
           <Pressable
             style={styles.button}
@@ -446,7 +481,7 @@ export default function App() {
           ))}
         </>
       )}
-      <Text style={styles.credit}>天気データ: Open-Meteo</Text>
+      {cur && <Text style={styles.credit}>天気データ: Open-Meteo</Text>}
     </ScrollView>
   );
 }
@@ -479,7 +514,11 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   privacyButton: { backgroundColor: '#17384d', borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16 },
   privacyButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  guideCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginTop: 16 },
+  guideCard: { backgroundColor: '#17384d', borderRadius: 20, padding: 24, marginTop: 20 },
+  guideTitle: { fontSize: 24, fontWeight: '800', color: '#fff' },
+  guideBig: { fontSize: 34, fontWeight: '800', color: '#ffd54f', lineHeight: 44, marginVertical: 16 },
+  settingsButton: { backgroundColor: '#fff', borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16 },
+  settingsButtonText: { color: '#17384d', fontWeight: '800', fontSize: 15 },
   credit: { color: '#8aa5b5', fontSize: 12, marginTop: 24 },
   serviceRow: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
