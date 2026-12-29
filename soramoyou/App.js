@@ -358,9 +358,18 @@ export default function App() {
           <Text style={styles.buttonText}>追加</Text>
         </Pressable>
         <Text style={styles.section}>設定</Text>
-        <Text style={styles.paywallText}>
-          プライバシーブラウザの開き方：天気画面で「そらもよう」を長押しし、Face ID／パスコードで開きます。
-        </Text>
+        {pro ? (
+          <Text style={styles.paywallText}>プライバシーブラウザ Pro 購入済み（全サービス解放中）</Text>
+        ) : (
+          <>
+            <Pressable style={styles.button} onPress={() => setShowPaywall(true)}>
+              <Text style={styles.buttonText}>Proを購入（{proPrice} 買い切り）</Text>
+            </Pressable>
+            <Pressable style={[styles.button, styles.secondary]} onPress={restorePro}>
+              <Text style={styles.buttonText}>購入を復元</Text>
+            </Pressable>
+          </>
+        )}
         <Pressable style={[styles.button, styles.secondary]} onPress={() => setUnlocked(false)}>
           <Text style={styles.buttonText}>ロックして天気へ戻る</Text>
         </Pressable>
