@@ -163,7 +163,7 @@ jobs:
           npm install --no-audit --no-fund
 
 - name: Pre-prebuild diagnostics
-        working-directory: ${{ github.workspace }}
+        working-directory: .
         run: |
           git rev-parse HEAD
           ls -R epub-reader/modules
