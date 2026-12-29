@@ -187,11 +187,27 @@ async function extractBookFiles(files, extractDir, requiredPaths, opts) {
   // Verify required (spine) files actually landed with the right size
   // before claiming completion; a silent short write must not be
   // sealed by the marker.
-  const bad = await verifyExtracted(files, extractDir, requiredPaths || []);
-  const stillBad = bad.missingOnDisk.concat(bad.sizeMismatch)
+  let bad = await verifyExtracted(files, extractDir, requiredPaths || []);
+  let stillBad = bad.missingOnDisk.concat(bad.sizeMismatch)
     .filter((path) => !plan.missing.includes(path));
+  if (stillBad.length) {
+    // One rewrite pass for just the failed entries (transient short
+    // writes), then verify again before giving up to the fallback.
+    const byDest = {};
+    plan.entries.forEach((e) => { byDest[e.dest] = e; });
+    for (const path of stillBad) {
+      const entry = byDest[epub.normalizeEpubPath(path)];
+      if (entry) await writeExtractedEntry(files, extractDir, entry)
+        .catch(() => {});
+    }
+    bad = await verifyExtracted(files, extractDir, requiredPaths || []);
+    stillBad = bad.missingOnDisk.concat(bad.sizeMismatch)
+      .filter((path) => !plan.missing.includes(path));
+  }
   if (stillBad.length)
-    throw new Error('EPUB展開に失敗しました: ' + stillBad.join(', '));
+    throw new Error('EPUB展開に失敗しました: ' + stillBad.join(', ') +
+      (bad.details && bad.details.length
+        ? ' [' + bad.details.slice(0, 3).join('; ') + ']' : ''));
   const writeMarker = () => FileSystem.writeAsStringAsync(
     extractDir + '.extract-complete',
     JSON.stringify({ v: 2, files: plan.entries.length, bytes: expanded }));
@@ -218,17 +234,24 @@ async function verifyExtracted(files, extractDir, requiredPaths) {
   const plan = epub.extractPlan(Object.keys(files), requiredPaths || []);
   const byDest = {};
   plan.entries.forEach((e) => { byDest[e.dest] = e; });
-  const missingOnDisk = [], sizeMismatch = [];
+  const missingOnDisk = [], sizeMismatch = [], details = [];
   for (const req of requiredPaths || []) {
     const norm = epub.normalizeEpubPath(req);
     const entry = norm ? byDest[norm] : null;
     if (!entry) continue; // absent from zip: reported via plan.missing
     const info = await FileSystem.getInfoAsync(extractDir + norm)
       .catch(() => null);
-    if (!info || !info.exists) missingOnDisk.push(req);
-    else if (info.size !== files[entry.name].length) sizeMismatch.push(req);
+    if (!info || !info.exists) {
+      missingOnDisk.push(req);
+      details.push(req + ': missing on disk, zip ' +
+        files[entry.name].length + 'B');
+    } else if (info.size !== files[entry.name].length) {
+      sizeMismatch.push(req);
+      details.push(req + ': disk ' + info.size + 'B != zip ' +
+        files[entry.name].length + 'B');
+    }
   }
-  return { missingOnDisk, sizeMismatch, missingInZip: plan.missing };
+  return { missingOnDisk, sizeMismatch, missingInZip: plan.missing, details };
 }
 // Self-heal on open: the marker alone is not proof of completeness.
 // If any spine file is missing/truncated on disk (partial extraction,
@@ -265,6 +288,40 @@ async function repairExtraction(meta, requiredPaths) {
   const plan = await extractBookFiles(files, extractDir, requiredPaths || []);
   return { extractDir, files, missingInZip: plan.missing };
 }
+// Direct-from-zip fallback (Build20): when extraction or its
+// verification fails, read chapter XHTML and images straight from
+// the zip entries held in memory. No extracted file is consulted,
+// so a broken extraction can no longer make the book unopenable.
+async function loadZipFiles(meta) {
+  const b64 = await FileSystem.readAsStringAsync(
+    BOOKS_DIR + meta.id + '/book.epub',
+    { encoding: FileSystem.EncodingType.Base64 });
+  const files = await unzipAsync(await base64ToBytesAsync(b64));
+  return { files, index: epub.zipIndex(Object.keys(files)) };
+}
+function zipBytes(files, index, path) {
+  const name = epub.zipEntryFor(index, path);
+  return name && files[name] ? files[name] : null;
+}
+async function directDataUri(files, index, path) {
+  const data = zipBytes(files, index, path);
+  if (!data) return null;
+  return 'data:' + epub.mimeForPath(path) + ';base64,' +
+    (await bytesToBase64Async(data));
+}
+async function directChapterXhtml(files, index, chapterPath) {
+  const data = zipBytes(files, index, chapterPath);
+  if (!data) throw new Error('EPUB内に章ファイルがありません: ' + chapterPath);
+  const xhtml = strFromU8(data);
+  const refs = epub.resourceRefsInChapter(xhtml, chapterPath);
+  if (!refs.length) return xhtml;
+  const dataUriByPath = {};
+  for (const ref of refs) {
+    const uri = await directDataUri(files, index, ref);
+    if (uri) dataUriByPath[ref] = uri;
+  }
+  return epub.applyDataUris(xhtml, chapterPath, dataUriByPath);
+}
 
 export default function App() {
   const { width: W, height: H } = useWindowDimensions();
@@ -288,6 +345,7 @@ export default function App() {
   const [readerError, setReaderError] = useState(null); // {title, detail}
   const [fixedImageError, setFixedImageError] = useState(false);
   const [chapterHtml, setChapterHtml] = useState({ key: '', xhtml: '' });
+  const [directFixedUri, setDirectFixedUri] = useState({ key: '', uri: null });
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
     return () => sub.remove(); }, []);
@@ -422,12 +480,21 @@ export default function App() {
         ? spine.map((sp) => epub.extractFixedImagePath(text(sp.path) || '', sp.path))
             .filter(Boolean)
         : [];
-      const ensured = await ensureExtracted(meta, files, spinePaths,
-        fixedLayout ? {
-          priorityPaths: spinePaths.concat(fixedImagePaths),
-          awaitPaths: spinePaths.concat(fixedImagePaths.slice(0, 3)),
-        } : { priorityPaths: spinePaths });
-      const extractDir = ensured.extractDir;
+      // Extraction failure must not block opening: fall back to
+      // reading directly from the zip entries (Build20).
+      let ensured = null, directReason = null;
+      try {
+        ensured = await ensureExtracted(meta, files, spinePaths,
+          fixedLayout ? {
+            priorityPaths: spinePaths.concat(fixedImagePaths),
+            awaitPaths: spinePaths.concat(fixedImagePaths.slice(0, 3)),
+          } : { priorityPaths: spinePaths });
+      } catch (e) {
+        directReason = String((e && e.message) || e);
+        console.warn('extraction failed, direct-from-zip fallback:', directReason);
+      }
+      const extractDir = ensured ? ensured.extractDir
+        : BOOKS_DIR + meta.id + '/extracted/';
       if (heavy !== heavyTokenRef.current) return; // cancelled by newer open
       // Keep text + metadata only; chapter XHTML is loaded lazily from the
       // extracted directory (no all-chapter base64 / XHTML retention).
@@ -486,7 +553,10 @@ export default function App() {
       lastSavedPage.current = '';
       reloadTimesRef.current = [];
       setReaderError(null); setFixedImageError(false);
-      setBook({ meta, chapters, toc, vertical, fixedLayout, extractDir });
+      setBook({ meta, chapters, toc, vertical, fixedLayout, extractDir,
+        direct: !!directReason, directReason,
+        zipFiles: directReason ? files : null,
+        zipIndex: directReason ? epub.zipIndex(Object.keys(files)) : null });
       setChapterIndex(loc ? loc.chapterIndex : 0);
       setPage({ index: 0, count: 1 });
       setMode(false); setPanel(null); setReturnPos(null);
@@ -505,31 +575,48 @@ export default function App() {
     if (!book || !chapter || isFixedImagePage) return undefined;
     let cancelled = false;
     const rel = epub.normalizeEpubPath(chapter.path) || chapter.path;
-    const readChapter = () =>
-      FileSystem.readAsStringAsync(book.extractDir + rel);
-    readChapter()
-      .then((xhtml) => { if (!cancelled) {
-        setReaderError(null); setChapterHtml({ key: chapterKey, xhtml }); } })
+    const show = (xhtml) => { if (!cancelled) {
+      setReaderError(null); setChapterHtml({ key: chapterKey, xhtml }); } };
+    if (book.direct && book.zipFiles) {
+      // Direct-from-zip: no extracted file is consulted.
+      directChapterXhtml(book.zipFiles, book.zipIndex, chapter.path)
+        .then(show)
+        .catch((e) => { if (!cancelled) setReaderError(
+          { title: '章を読み込めませんでした',
+            detail: String((e && e.message) || e) }); });
+      return () => { cancelled = true; };
+    }
+    FileSystem.readAsStringAsync(book.extractDir + rel)
+      .then(show)
       .catch(async (firstError) => {
         // Self-heal once: re-extract from the stored book.epub and
-        // retry, instead of leaving the chapter permanently broken.
+        // retry. If re-extraction itself fails, fall back to
+        // reading directly from the zip instead of erroring.
         try {
           const repaired = await repairExtraction(book.meta,
             book.chapters.map((c) => c.path));
           if (repaired.missingInZip.includes(chapter.path))
             throw new Error('EPUB内に章ファイルがありません: ' + chapter.path);
-          const xhtml = await FileSystem.readAsStringAsync(
-            repaired.extractDir + rel);
-          if (!cancelled) {
-            setReaderError(null);
-            setChapterHtml({ key: chapterKey, xhtml });
+          show(await FileSystem.readAsStringAsync(
+            repaired.extractDir + rel));
+        } catch (repairError) {
+          try {
+            const { files, index } = await loadZipFiles(book.meta);
+            const xhtml = await directChapterXhtml(files, index, chapter.path);
+            if (!cancelled)
+              setBook((prev) => (prev && prev.meta.id === book.meta.id
+                ? { ...prev, direct: true,
+                    directReason: String((repairError && repairError.message) || repairError),
+                    zipFiles: files, zipIndex: index }
+                : prev));
+            show(xhtml);
+          } catch (e) {
+            if (!cancelled) setReaderError(
+              { title: '章を読み込めませんでした',
+                detail: String((e && e.message) || e) +
+                  '（初回エラー: ' +
+                  String((firstError && firstError.message) || firstError) + '）' });
           }
-        } catch (e) {
-          if (!cancelled) setReaderError(
-            { title: '章を読み込めませんでした',
-              detail: String((e && e.message) || e) +
-                '（初回エラー: ' +
-                String((firstError && firstError.message) || firstError) + '）' });
         }
       });
     return () => { cancelled = true; };
@@ -539,13 +626,27 @@ export default function App() {
   }, [chapterKey, isFixedImagePage, reloadKey]);
   // Fixed pages: keep only current +/-1 decoded (prefetch neighbours).
   useEffect(() => {
-    if (!book || !book.fixedLayout) return;
+    if (!book || !book.fixedLayout || book.direct) return;
     [safeChapterIndex - 1, safeChapterIndex + 1].forEach((i) => {
       const c = book.chapters[i];
       if (c && c.fixedImagePath)
         Image.prefetch(encodeURI(book.extractDir + c.fixedImagePath)).catch(() => {});
     });
   }, [book, safeChapterIndex]);
+  // Fixed-layout page image in direct mode: data URI from the zip.
+  useEffect(() => {
+    if (!book || !chapter || !isFixedImagePage || !book.direct || !book.zipFiles)
+      return undefined;
+    let cancelled = false;
+    directDataUri(book.zipFiles, book.zipIndex, chapter.fixedImagePath)
+      .then((uri) => { if (!cancelled) {
+        setDirectFixedUri({ key: chapterKey, uri });
+        if (!uri) setFixedImageError(true);
+      } })
+      .catch(() => { if (!cancelled) setFixedImageError(true); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapterKey, isFixedImagePage, book && book.direct]);
   const lengths = book ? (book.fixedLayout
     ? book.chapters.map(() => 1000)
     : book.chapters.map((c) => (c.text || '').length)) : [];
@@ -929,7 +1030,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
     }
   }, [book, chapterIndex, chapter, save, turn, goChapter, settings.legacyPaging]);
 
-  const readerSource = useMemo(() => (book && chapter
+  const readerSource = useMemo(() => (book && chapter && !book.direct
     ? { html: readerHtml, baseUrl: encodeURI(book.extractDir + chapter.path.slice(0, chapter.path.lastIndexOf('/') + 1)) }
     : { html: readerHtml }), [readerHtml, book, chapter]);
 
@@ -1076,7 +1177,10 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
       onRenderProcessGone={onProcessGone} />
   );
   const fixedImageUri = isFixedImagePage
-    ? encodeURI(book.extractDir + chapter.fixedImagePath) : null;
+    ? (book.direct
+        ? (directFixedUri.key === chapterKey ? directFixedUri.uri : null)
+        : encodeURI(book.extractDir + chapter.fixedImagePath))
+    : null;
   const marginOverlay = !isFixedImagePage && !settings.legacyPaging && !chapter.imageOnly;
   const lmNow = epub.layoutMargins(W, side, settings.fontSize, settings.lineHeight,
     book.vertical && !chapter.imageOnly, null);
