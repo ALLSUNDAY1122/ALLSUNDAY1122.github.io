@@ -176,13 +176,13 @@ test('coverExtension and tapDirection', () => {
   assert.strictEqual(epub.tapDirection(true, 'center'), 0);
 });
 
-test('swipeDirection: vertical right-to-left swipe advances, horizontal reversed', () => {
-  // vertical (right-to-left progression)
-  assert.strictEqual(epub.swipeDirection(true, -80, 5), 1);
-  assert.strictEqual(epub.swipeDirection(true, 80, -5), -1);
+test('swipeDirection: vertical left-to-right swipe advances, horizontal reversed', () => {
+  // vertical: left-to-right (dx>0) = next, right-to-left = previous
+  assert.strictEqual(epub.swipeDirection(true, 80, 5), 1);
+  assert.strictEqual(epub.swipeDirection(true, -80, -5), -1);
   // horizontal: reverse mapping
-  assert.strictEqual(epub.swipeDirection(false, 80, 5), 1);
-  assert.strictEqual(epub.swipeDirection(false, -80, -5), -1);
+  assert.strictEqual(epub.swipeDirection(false, -80, 5), 1);
+  assert.strictEqual(epub.swipeDirection(false, 80, -5), -1);
   // too short / mostly vertical / invalid: not a page turn
   assert.strictEqual(epub.swipeDirection(true, -39, 0), 0);
   assert.strictEqual(epub.swipeDirection(true, -80, 80), 0);
@@ -422,4 +422,39 @@ test('Build8 inlineImages skips oversized images instead of bloating HTML', () =
     () => 'QUJD');
   assert.ok(out.includes('src="img/big.jpg"'));
   assert.ok(out.includes('data:image/jpeg;base64,QUJD'));
+});
+
+test('Build13 jumpTarget: slider 32% and bad inputs stay finite/in-range', () => {
+  // 139-screen book shape: chapter lengths summing so 32% lands mid-book.
+  const lengths = [1000, 5000, 3000, 4000];
+  const t = epub.jumpTarget(lengths, 0.32);
+  assert.ok(Number.isInteger(t.chapterIndex));
+  assert.ok(t.chapterIndex >= 0 && t.chapterIndex < lengths.length);
+  assert.ok(Number.isFinite(t.fractionInChapter));
+  assert.ok(t.fractionInChapter >= 0 && t.fractionInChapter <= 1);
+  for (const bad of [NaN, Infinity, -Infinity, -1, 2, undefined, null, 'x']) {
+    const r = epub.jumpTarget(lengths, bad);
+    assert.ok(r.chapterIndex >= 0 && r.chapterIndex < lengths.length, String(bad));
+    assert.ok(Number.isFinite(r.fractionInChapter), String(bad));
+  }
+  assert.deepEqual(epub.jumpTarget([], 0.32), { chapterIndex: 0, fractionInChapter: 0 });
+  assert.deepEqual(epub.jumpTarget(null, NaN), { chapterIndex: 0, fractionInChapter: 0 });
+  assert.equal(epub.jumpTarget(lengths, 1).chapterIndex, lengths.length - 1);
+  assert.equal(epub.jumpTarget(lengths, 0).chapterIndex, 0);
+});
+test('Build13 pageIndexForFraction clamps NaN/huge counts', () => {
+  assert.equal(epub.pageIndexForFraction(0.32, 139), 44); // 45th screen
+  assert.equal(epub.pageIndexForFraction(NaN, 139), 0);
+  assert.equal(epub.pageIndexForFraction(1, 139), 138);
+  assert.equal(epub.pageIndexForFraction(-5, 139), 0);
+  assert.equal(epub.pageIndexForFraction(0.5, NaN), 0);
+  assert.equal(epub.pageIndexForFraction(0.5, 1e12) <= 99999, true);
+});
+test('Build13 readerClipInsets hides adjacent lines in side margins', () => {
+  assert.deepEqual(epub.readerClipInsets(true, 37, 52),
+    { top: 0, right: 37, bottom: 0, left: 52 });
+  assert.deepEqual(epub.readerClipInsets(false, 37, 52),
+    { top: 0, right: 52, bottom: 0, left: 37 });
+  assert.deepEqual(epub.readerClipInsets(true, NaN, -3),
+    { top: 0, right: 0, bottom: 0, left: 0 });
 });
