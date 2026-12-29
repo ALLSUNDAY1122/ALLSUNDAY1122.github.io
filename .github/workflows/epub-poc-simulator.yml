@@ -162,6 +162,12 @@ jobs:
           set -euo pipefail
           npm install --no-audit --no-fund
 
+      - name: Pre-prebuild diagnostics
+        working-directory: ${{ github.workspace }}
+        run: |
+          git rev-parse HEAD
+          ls -R epub-reader/modules
+          cd epub-reader && npx expo-modules-autolinking resolve --platform apple --json
       - name: Expo prebuild (iOS)
         run: |
           set -euo pipefail
