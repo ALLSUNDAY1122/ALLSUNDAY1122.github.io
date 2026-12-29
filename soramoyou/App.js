@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -8,6 +8,9 @@ import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { Accelerometer } from 'expo-sensors';
 import ProfileWebView from './modules/profile-webview/src/ProfileWebView';
+import ProIap from './modules/pro-iap/src/ProIap';
+
+const PRO_PRODUCT_ID = 'jp.allsunday1122.soramoyou.pro';
 
 // そらもよう: weather app with a privacy browser behind biometric unlock.
 // All private data stays on device. No external transmission except
@@ -15,9 +18,15 @@ import ProfileWebView from './modules/profile-webview/src/ProfileWebView';
 
 const DEFAULT_SERVICES = [
   { id: 'svc1', name: 'Tinder', url: 'https://tinder.com' },
-  { id: 'svc2', name: 'cocoa', url: 'https://cocoa.app' },
   { id: 'svc3', name: 'Pairs', url: 'https://pairs.lv' },
+  { id: 'svc5', name: 'with', url: 'https://with.is' },
+  { id: 'svc6', name: 'tapple', url: 'https://tapple.me' },
+  { id: 'svc7', name: 'Bumble', url: 'https://bumble.com' },
+  { id: 'svc9', name: 'Healmate', url: 'https://healmate.jp' },
   { id: 'svc4', name: 'X', url: 'https://x.com' },
+  { id: 'svc8', name: 'Instagram', url: 'https://instagram.com' },
+  { id: 'svc10', name: 'Threads', url: 'https://threads.net' },
+  { id: 'svc11', name: 'Telegram', url: 'https://web.telegram.org' },
 ];
 
 const WMO = {
@@ -46,6 +55,11 @@ export default function App() {
   const [pin, setPin] = useState('');
   const [failCount, setFailCount] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
+  const [pro, setPro] = useState(false);
+  const [freeServiceId, setFreeServiceId] = useState(null);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [proPrice, setProPrice] = useState('¥980');
   const [newName, setNewName] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const lastShake = useRef(0);
@@ -78,9 +92,35 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const s = await SecureStore.getItemAsync('services');
-      if (s) setServices(JSON.parse(s));
+      if (s) {
+        // Migration: remove cocoa from a previously saved list, keep the rest.
+        const saved = JSON.parse(s);
+        const filtered = saved.filter(
+          (svc) => !(svc.name && svc.name.toLowerCase() === 'cocoa')
+            && !(svc.url && svc.url.includes('cocoa.app')),
+        );
+        setServices(filtered);
+        if (filtered.length !== saved.length) {
+          await SecureStore.setItemAsync('services', JSON.stringify(filtered));
+        }
+      }
       const p = await SecureStore.getItemAsync('profiles');
       if (p) setProfiles(JSON.parse(p));
+      const guide = await SecureStore.getItemAsync('guideShown');
+      if (!guide) setShowGuide(true);
+      const free = await SecureStore.getItemAsync('freeServiceId');
+      if (free) setFreeServiceId(free);
+      const savedPro = await SecureStore.getItemAsync('proUnlocked');
+      if (savedPro === '1') setPro(true);
+      try {
+        const owned = await ProIap.checkEntitlement(PRO_PRODUCT_ID);
+        if (owned) {
+          setPro(true);
+          await SecureStore.setItemAsync('proUnlocked', '1');
+        }
+        const product = await ProIap.getProduct(PRO_PRODUCT_ID);
+        if (product && product.displayPrice) setProPrice(product.displayPrice);
+      } catch (e) { /* store unavailable; keep saved state */ }
     })();
   }, []);
 
@@ -162,9 +202,50 @@ export default function App() {
     }
   };
 
+  const isLocked = (svc) => !pro && freeServiceId && freeServiceId !== svc.id;
+
   const openService = async (svc) => {
+    if (isLocked(svc)) { setShowPaywall(true); return; }
+    if (!pro && !freeServiceId) {
+      setFreeServiceId(svc.id);
+      await SecureStore.setItemAsync('freeServiceId', svc.id);
+    }
     const profileId = await profileFor(svc.id);
     setActive({ ...svc, profileId });
+  };
+
+  const unlockPro = async () => {
+    setPro(true);
+    setShowPaywall(false);
+    await SecureStore.setItemAsync('proUnlocked', '1');
+  };
+
+  const buyPro = async () => {
+    try {
+      const r = await ProIap.purchase(PRO_PRODUCT_ID);
+      if (r && r.status === 'purchased') {
+        await unlockPro();
+        Alert.alert('購入完了', '全サービスが使えるようになりました。');
+      } else if (r && r.status === 'unavailable') {
+        Alert.alert('購入できません', '商品がまだ利用できません。しばらくしてからお試しください。');
+      }
+    } catch (e) {
+      Alert.alert('購入できませんでした', String(e && e.message ? e.message : e));
+    }
+  };
+
+  const restorePro = async () => {
+    try {
+      const owned = await ProIap.restore(PRO_PRODUCT_ID);
+      if (owned) {
+        await unlockPro();
+        Alert.alert('復元完了', '全サービスが使えるようになりました。');
+      } else {
+        Alert.alert('復元できませんでした', '購入履歴が見つかりませんでした。');
+      }
+    } catch (e) {
+      Alert.alert('復元できませんでした', String(e && e.message ? e.message : e));
+    }
   };
 
   // ---- cover (app switcher / inactive) ----
@@ -199,6 +280,34 @@ export default function App() {
     );
   }
 
+  // ---- paywall ----
+  if (unlocked && showPaywall) {
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.pad}>
+        <Text style={styles.title}>プライバシーブラウザ Pro</Text>
+        <Text style={styles.paywallText}>
+          無料ではサービス1件だけ使えます。買い切り購入で、プライバシーブラウザの全サービス枠が解放されます。
+        </Text>
+        <Text style={styles.section}>{proPrice}（買い切り）</Text>
+        <Pressable style={styles.button} onPress={buyPro}>
+          <Text style={styles.buttonText}>購入する</Text>
+        </Pressable>
+        <Pressable style={[styles.button, styles.secondary]} onPress={restorePro}>
+          <Text style={styles.buttonText}>購入を復元</Text>
+        </Pressable>
+        <Pressable onPress={() => Linking.openURL('https://allsunday1122.github.io/soramoyou/terms.html')}>
+          <Text style={styles.link}>利用規約</Text>
+        </Pressable>
+        <Pressable onPress={() => Linking.openURL('https://allsunday1122.github.io/soramoyou/privacy.html')}>
+          <Text style={styles.link}>プライバシーポリシー</Text>
+        </Pressable>
+        <Pressable onPress={() => setShowPaywall(false)}>
+          <Text style={styles.link}>閉じる</Text>
+        </Pressable>
+      </ScrollView>
+    );
+  }
+
   // ---- private browser ----
   if (unlocked) {
     if (active) {
@@ -227,7 +336,7 @@ export default function App() {
         {services.map((svc) => (
           <View key={svc.id} style={styles.serviceRow}>
             <Pressable style={{ flex: 1 }} onPress={() => openService(svc)}>
-              <Text style={styles.serviceName}>{svc.name}</Text>
+              <Text style={styles.serviceName}>{svc.name}{isLocked(svc) ? ' 🔒' : ''}</Text>
             </Pressable>
             <Pressable onPress={() => saveServices(services.filter((s) => s.id !== svc.id))}>
               <Text style={styles.delete}>削除</Text>
@@ -248,6 +357,10 @@ export default function App() {
         >
           <Text style={styles.buttonText}>追加</Text>
         </Pressable>
+        <Text style={styles.section}>設定</Text>
+        <Text style={styles.paywallText}>
+          プライバシーブラウザの開き方：天気画面で「そらもよう」を長押しし、Face ID／パスコードで開きます。
+        </Text>
         <Pressable style={[styles.button, styles.secondary]} onPress={() => setUnlocked(false)}>
           <Text style={styles.buttonText}>ロックして天気へ戻る</Text>
         </Pressable>
@@ -266,6 +379,22 @@ export default function App() {
       <Pressable onLongPress={tryUnlock} delayLongPress={700}>
         <Text style={styles.title}>そらもよう</Text>
       </Pressable>
+      {showGuide && (
+        <View style={styles.guideCard}>
+          <Text style={styles.paywallText}>
+            鍵付きプライバシーブラウザは、「そらもよう」を長押しすると開きます。Face ID／パスコードでロック解除できます。
+          </Text>
+          <Pressable
+            style={styles.button}
+            onPress={async () => {
+              setShowGuide(false);
+              await SecureStore.setItemAsync('guideShown', '1');
+            }}
+          >
+            <Text style={styles.buttonText}>わかりました</Text>
+          </Pressable>
+        </View>
+      )}
       <Text style={styles.place}>{place}</Text>
       {cur ? (
         <>
@@ -322,6 +451,7 @@ const styles = StyleSheet.create({
   place: { fontSize: 16, color: '#4a6b80', marginTop: 4 },
   temp: { fontSize: 84, fontWeight: '200', color: '#17384d', marginTop: 12 },
   cond: { fontSize: 16, color: '#33566b' },
+  paywallText: { fontSize: 16, color: '#345', lineHeight: 24, marginVertical: 12 },
   section: { fontSize: 17, fontWeight: '700', color: '#17384d', marginTop: 28, marginBottom: 10 },
   hourCard: {
     backgroundColor: '#fff', borderRadius: 14, padding: 12, marginRight: 8,
@@ -337,6 +467,10 @@ const styles = StyleSheet.create({
   day: { fontWeight: '700', color: '#17384d', width: 52 },
   dayCond: { flex: 1, color: '#33566b' },
   dayTemp: { color: '#17384d', fontWeight: '600' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  privacyButton: { backgroundColor: '#17384d', borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16 },
+  privacyButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  guideCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginTop: 16 },
   credit: { color: '#8aa5b5', fontSize: 12, marginTop: 24 },
   serviceRow: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
