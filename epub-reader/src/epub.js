@@ -352,7 +352,8 @@ function tapDirection(vertical, side) {
 // Swipe paging (2026-12-29, Kohei): tapping the far edge every page is
 // hard for a right-handed reader, so pages turn by swipe and taps only
 // toggle the menu. Vertical (right-to-left progression): swipe
-// right-to-left (dx<0) = next page, left-to-right = previous.
+// left-to-right (dx>0) = next page, right-to-left = previous
+// (2026-12-29 device check: previous mapping felt reversed).
 // Horizontal books use the reverse mapping. Short or mostly-vertical
 // gestures are not page turns (return 0).
 const SWIPE_MIN_DX = 40;
@@ -361,8 +362,8 @@ function swipeDirection(vertical, dx, dy) {
   const y = Number(dy) || 0;
   if (Math.abs(x) < SWIPE_MIN_DX) return 0;
   if (Math.abs(x) < Math.abs(y) * 1.5) return 0;
-  if (vertical) return x < 0 ? 1 : -1;
-  return x > 0 ? 1 : -1;
+  if (vertical) return x > 0 ? 1 : -1;
+  return x < 0 ? 1 : -1;
 }
 
 // Pagination math shared with the WebView script: total content width in
@@ -646,3 +647,33 @@ function shouldShowLoadFallback(elapsedMs, ready) {
   return !ready && elapsedMs >= LOAD_TIMEOUT_MS;
 }
 Object.assign(module.exports, { layoutMargins, LOAD_TIMEOUT_MS, shouldShowLoadFallback });
+
+// --- Build13: slider-jump crash + double-display fixes (pure helpers) ---
+// Resolve a whole-book slider fraction to a safe jump target. Any bad
+// input (NaN/Infinity/out-of-range/empty book) yields a finite, in-range
+// target instead of propagating into the WebView or position save.
+function jumpTarget(chapterLengths, fraction) {
+  const lengths = Array.isArray(chapterLengths) ? chapterLengths : [];
+  if (!lengths.length) return { chapterIndex: 0, fractionInChapter: 0 };
+  const loc = locateFraction(lengths, clamp01(fraction));
+  const ci = clampIndex(loc.chapterIndex, lengths.length);
+  return { chapterIndex: ci >= 0 ? ci : 0,
+    fractionInChapter: clamp01(loc.fractionInChapter) };
+}
+// Page index for a fraction of a chapter with `count` pages; always a
+// finite integer in [0, count-1] (mirrors the in-WebView guard).
+function pageIndexForFraction(fraction, count) {
+  const n = Math.max(1, Math.min(100000, Math.floor(Number(count)) || 1));
+  return Math.min(n - 1, Math.max(0, Math.floor(clamp01(fraction) * n)));
+}
+// Clip insets (px) for the reader viewport so adjacent-page lines never
+// show inside the fixed side margins (rest or mid-transition), which
+// looked like duplicated/overlapping text. Vertical: start=right.
+function readerClipInsets(vertical, startSide, endSide) {
+  const start = Math.max(0, Math.floor(Number(startSide)) || 0);
+  const end = Math.max(0, Math.floor(Number(endSide)) || 0);
+  return vertical
+    ? { top: 0, right: start, bottom: 0, left: end }
+    : { top: 0, right: end, bottom: 0, left: start };
+}
+Object.assign(module.exports, { jumpTarget, pageIndexForFraction, readerClipInsets });
