@@ -3,12 +3,14 @@ on:
   workflow_dispatch:
 jobs:
   simulator:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Decode icon
+        run: base64 -d -i soramoyou/assets/icon.png.b64 -o soramoyou/assets/icon.png
       - name: Install deps
         working-directory: soramoyou
         run: npm install --legacy-peer-deps --no-audit --no-fund
@@ -21,7 +23,7 @@ jobs:
       - name: Build for simulator
         working-directory: soramoyou/ios
         run: |
-          xcodebuild -workspace soramoyou.xcworkspace -scheme soramoyou -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -workspace soramoyou.xcworkspace -scheme soramoyou -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Boot simulator and launch
         run: |
           DEVICE=$(xcrun simctl list devices available | grep -m1 'iPhone' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
