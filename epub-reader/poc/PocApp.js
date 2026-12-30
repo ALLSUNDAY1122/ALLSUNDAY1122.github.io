@@ -3,7 +3,7 @@
 // not modified (old route stays in parallel).
 import React from 'react'
 import { View } from 'react-native'
-import EpubPocView from '../modules/epub-poc'
+import EpubPocView from './modules/epub-poc'
 
 export default function PocApp() {
     return (
