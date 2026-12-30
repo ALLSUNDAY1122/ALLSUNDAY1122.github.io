@@ -15,30 +15,92 @@ const report = (name, pass, detail) => {
     statusEl.textContent = `poc: ${name} ${pass ? 'PASS' : 'FAIL'}`
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const waitRelocate = (view, timeout = 8000) => new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('relocate timeout')), timeout)
-    view.addEventListener('relocate', e => { clearTimeout(t); resolve(e.detail) }, { once: true })
-})
+// --- Fitness metrics (POC-FITNESS-2026-12-30.md) ---
+// Hard limits for this PoC tier. A single hard failure makes the
+// fitness score 0; soft performance margin can never compensate.
+const LIMITS = {
+    relocateMs: 3000,      // every init/goTo/next/slider relocate
+    openMs: 3000,          // openBook call -> first relocate (test books)
+    pageTurnP95Ms: 300,    // renderer.next() -> relocate
+    pageTurnMaxMs: 1000,
+    sliderMs: 2000,        // goToFraction -> relocate
+    searchFirstMs: 2000,   // search start -> first result (if API exists)
+}
+const metrics = {
+    opens: [], pageTurns: [], sliders: [], searches: [],
+    relocate: { expected: 0, fired: 0, timeouts: 0, latenciesMs: [] },
+}
+const percentile = (xs, q) => {
+    if (!xs.length) return null
+    const sorted = [...xs].sort((a, b) => a - b)
+    return sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)]
+}
+const waitRelocate = (view, timeout = LIMITS.relocateMs) => {
+    metrics.relocate.expected++
+    const t0 = performance.now()
+    let timer
+    const promise = new Promise((resolve, reject) => {
+        timer = setTimeout(() => {
+            metrics.relocate.timeouts++
+            reject(new Error('relocate timeout'))
+        }, timeout)
+        view.addEventListener('relocate', e => {
+            clearTimeout(timer)
+            metrics.relocate.fired++
+            metrics.relocate.latenciesMs.push(Math.round(performance.now() - t0))
+            resolve(e.detail)
+        }, { once: true })
+    })
+    // For books whose open() itself throws (broken.epub): no relocate
+    // is expected, so cancelling must not count as a timeout.
+    promise.cancel = () => { clearTimeout(timer); metrics.relocate.expected-- }
+    return promise
+}
 
 async function openBook(name) {
+    const openT0 = performance.now()
     const old = document.querySelector('foliate-view')
     old?.close?.()
     old?.remove()
     const view = document.createElement('foliate-view')
     document.body.append(view)
     const firstRelocate = waitRelocate(view)
+    // If view.open() throws (broken.epub), firstRelocate would reject
+    // unhandled 8s later; mark it handled here, awaiting it below
+    // still observes the rejection on the success path.
     firstRelocate.catch(() => {})
     // Base64-free route under test: native WKURLSchemeHandler serves the
     // .epub file from the app container; foliate-js fetches this URL.
-    await view.open(`epubpoc://book/${name}`)
+    try {
+        await view.open(`epubpoc://book/${name}`)
+    } catch (e) {
+        firstRelocate.cancel()
+        throw e
+    }
     // Security layer 2: sanitize chapter XHTML before rendering.
+    // Registered after open() (book exists) but before init(), so the
+    // first section load already goes through the sanitizer.
     view.book?.transformTarget?.addEventListener('data', ({ detail }) => {
         detail.data = Promise.resolve(detail.data).then(data =>
             typeof data === 'string' && /xhtml|html|xml/.test(detail.type ?? '')
                 ? window.PocSanitize.sanitizeChapter(data) : data)
     })
+    // foliate-js view.open() only parses the book and creates the
+    // renderer; it does NOT navigate anywhere, so no 'relocate' event
+    // ever fires until init()/goTo()/next() is called (run #16:
+    // relocate timeout on every book). init({ showTextStart: true })
+    // goes to the bodymatter landmark, or the first linear section
+    // when the book has no landmarks (our test books).
     await view.init({ showTextStart: true })
     await firstRelocate
+    // Relocate regression gate: open()+init() MUST fire relocate.
+    // run #16 failed every book because init() was never called;
+    // this metric makes that failure machine-detectable forever.
+    const openMs = Math.round(performance.now() - openT0)
+    metrics.opens.push({ book: name, ms: openMs })
+    report(`relocate-regression:${name}`,
+        openMs <= LIMITS.openMs && metrics.relocate.timeouts === 0,
+        `openMs=${openMs} limit=${LIMITS.openMs}`)
     return view
 }
 
@@ -58,9 +120,11 @@ async function testVertical() {
     for (let i = 0; i < 30; i++) {
         const text = visibleText(view)
         for (const m of text.matchAll(/L(\d{4})/g)) seen.push(Number(m[1]))
+        const turnT0 = performance.now()
         const p = waitRelocate(view).catch(() => null)
         view.renderer.next()
         if (!await p) break
+        metrics.pageTurns.push(Math.round(performance.now() - turnT0))
         await sleep(120)
     }
     const uniq = [...new Set(seen)]
@@ -72,21 +136,55 @@ async function testVertical() {
         `markers=${uniq.length}`)
     report('vertical:no-large-gaps', gaps.length === 0, gaps.join(','))
     // Slider jump (goToFraction) must not crash and must relocate.
+    const sliderT0 = performance.now()
     const p = waitRelocate(view)
     await view.goToFraction(0.5)
     const loc = await p
-    report('vertical:slider-jump', !!loc, `fraction=${loc?.fraction}`)
+    const sliderMs = Math.round(performance.now() - sliderT0)
+    metrics.sliders.push(sliderMs)
+    report('vertical:slider-jump', !!loc && sliderMs <= LIMITS.sliderMs,
+        `fraction=${loc?.fraction} ms=${sliderMs} limit=${LIMITS.sliderMs}`)
     // Position restore: capture CFI, jump away, return.
     const cfi = view.lastLocation?.cfi
     if (cfi) {
+        // Wait for the 0.9 jump's own relocate; otherwise it can
+        // resolve p2 below and the CFI comparison reads a stale spot.
+        const pAway = waitRelocate(view)
         await view.goToFraction(0.9)
-        await sleep(300)
+        await pAway
         const p2 = waitRelocate(view)
         await view.goTo(cfi)
         await p2
         report('vertical:cfi-restore', view.lastLocation?.cfi === cfi,
             `${cfi} -> ${view.lastLocation?.cfi}`)
     } else report('vertical:cfi-restore', false, 'no CFI in lastLocation')
+    // Search probe: first-result latency. API shape differs across
+    // foliate-js versions, so absence is recorded as a metric, not a
+    // PoC hard failure; the final TestFlight gate requires a measured
+    // search (see POC-FITNESS-2026-12-30.md, criterion F-search).
+    try {
+        if (typeof view.search === 'function') {
+            const searchT0 = performance.now()
+            let firstMs = null
+            for await (const r of view.search({ query: 'L0100' })) {
+                if (r && typeof r === 'object' && (r.cfi || r.excerpt)) {
+                    firstMs = Math.round(performance.now() - searchT0)
+                    break
+                }
+                if (performance.now() - searchT0 > LIMITS.searchFirstMs) break
+            }
+            metrics.searches.push({ query: 'L0100', firstMs })
+        } else metrics.searches.push({ query: 'L0100', firstMs: null, api: 'absent' })
+    } catch (e) {
+        metrics.searches.push({ query: 'L0100', firstMs: null, error: String(e?.message ?? e) })
+    }
+    // Performance hard gates from the measured page turns.
+    const turnP95 = percentile(metrics.pageTurns, 0.95)
+    const turnMax = metrics.pageTurns.length ? Math.max(...metrics.pageTurns) : null
+    report('perf:page-turn-p95', turnP95 !== null && turnP95 <= LIMITS.pageTurnP95Ms,
+        `p95=${turnP95}ms limit=${LIMITS.pageTurnP95Ms} n=${metrics.pageTurns.length}`)
+    report('perf:page-turn-max', turnMax !== null && turnMax <= LIMITS.pageTurnMaxMs,
+        `max=${turnMax}ms limit=${LIMITS.pageTurnMaxMs}`)
     // Font maximum: enlarge and confirm still relocates with text.
     view.renderer.setStyles?.('html { font-size: 200% !important; }')
     await sleep(600)
@@ -142,8 +240,23 @@ async function main() {
         try { await fn() }
         catch (e) { report(`${name}:exception`, false, e?.message ?? e) }
     }
+    // PoC-tier fitness: 0 if any hard gate failed (including any
+    // relocate timeout); otherwise 60 + up to 40 soft-margin points.
+    // This is NOT the final TestFlight fitness, which additionally
+    // requires the 500-turn / 100-slider / 30-restore / memory
+    // evidence defined in POC-FITNESS-2026-12-30.md. Missing final
+    // evidence counts as failure there, never as a pass.
+    const hardPass = results.every(r => r.pass) && metrics.relocate.timeouts === 0
+    const margin = (value, target, limit) => value === null ? 0
+        : Math.max(0, Math.min(1, (limit - value) / (limit - target)))
+    const soft = hardPass ? Math.round(40 * (
+        0.35 * margin(percentile(metrics.opens.map(o => o.ms), 0.95), 1000, LIMITS.openMs) +
+        0.40 * margin(percentile(metrics.pageTurns, 0.95), 150, LIMITS.pageTurnP95Ms) +
+        0.25 * margin(percentile(metrics.sliders, 0.95), 500, LIMITS.sliderMs))) : 0
     const summary = {
-        pass: results.every(r => r.pass),
+        pass: hardPass,
+        fitness: { tier: 'poc', score: hardPass ? 60 + soft : 0, hardPass, limits: LIMITS },
+        metrics,
         elapsedMs: Math.round(performance.now() - t0),
         results,
     }
