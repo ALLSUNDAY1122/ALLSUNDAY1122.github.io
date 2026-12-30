@@ -4,7 +4,14 @@ on:
 jobs:
   simulator:
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
+      - name: Select Xcode 26 if available
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -23,13 +30,19 @@ jobs:
       - name: Build for simulator
         working-directory: soramoyou/ios
         run: |
-          xcodebuild -workspace soramoyou.xcworkspace -scheme soramoyou -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          ls -la
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Boot simulator and launch
         run: |
           DEVICE=$(xcrun simctl list devices available | grep -m1 'iPhone' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "device=$DEVICE"
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
-          APP=$(find soramoyou/ios/build -name 'soramoyou.app' -maxdepth 6 | head -1)
+          APP=$(find soramoyou/ios/build -name '*.app' -maxdepth 6 | head -1)
+          echo "app=$APP"
           xcrun simctl install "$DEVICE" "$APP"
           xcrun simctl launch "$DEVICE" jp.allsunday1122.soramoyou
           sleep 8
