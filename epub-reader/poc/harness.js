@@ -21,10 +21,13 @@ const waitRelocate = (view, timeout = 8000) => new Promise((resolve, reject) => 
 })
 
 async function openBook(name) {
-    document.querySelector('foliate-view')?.remove()
+    const old = document.querySelector('foliate-view')
+    old?.close?.()
+    old?.remove()
     const view = document.createElement('foliate-view')
     document.body.append(view)
     const firstRelocate = waitRelocate(view)
+    firstRelocate.catch(() => {})
     // Base64-free route under test: native WKURLSchemeHandler serves the
     // .epub file from the app container; foliate-js fetches this URL.
     await view.open(`epubpoc://book/${name}`)
@@ -34,6 +37,7 @@ async function openBook(name) {
             typeof data === 'string' && /xhtml|html|xml/.test(detail.type ?? '')
                 ? window.PocSanitize.sanitizeChapter(data) : data)
     })
+    await view.init({ showTextStart: true })
     await firstRelocate
     return view
 }
