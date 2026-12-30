@@ -226,7 +226,7 @@ jobs:
       - name: Build for simulator (Release, unsigned)
         run: |
           set -euo pipefail
-          WORKSPACE="$(ls ios/*.xcworkspace | head -1)"
+          WORKSPACE="$(ls -d ios/*.xcworkspace | head -1)"
           SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
           echo "workspace=$WORKSPACE scheme=$SCHEME simulator=$SIM_NAME ($SIM_UDID)"
           mkdir -p poc-artifacts
