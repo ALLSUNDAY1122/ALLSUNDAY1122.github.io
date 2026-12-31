@@ -24,8 +24,13 @@ const LIMITS = {
     pageTurnP95Ms: 300,    // renderer.next() -> relocate
     pageTurnMaxMs: 1000,
     sliderMs: 2000,        // goToFraction -> relocate
-    searchFirstMs: 2000,   // search start -> first result (if API exists)
+    searchFirstMs: 2000,   // search start -> first result
+    searchAllMs: 10000,    // search start -> 'done'
 }
+const logs = []
+const log = (gateId, event, value, limit, pass, detail='') => logs.push({
+    schemaVersion: 1, ts: new Date().toISOString(), gateId, event,
+    value, limit, pass, detail: String(detail) })
 const metrics = {
     opens: [], pageTurns: [], sliders: [], searches: [],
     relocate: { expected: 0, fired: 0, timeouts: 0, latenciesMs: [] },
@@ -158,25 +163,45 @@ async function testVertical() {
         report('vertical:cfi-restore', view.lastLocation?.cfi === cfi,
             `${cfi} -> ${view.lastLocation?.cfi}`)
     } else report('vertical:cfi-restore', false, 'no CFI in lastLocation')
-    // Search probe: first-result latency. API shape differs across
-    // foliate-js versions, so absence is recorded as a metric, not a
-    // PoC hard failure; the final TestFlight gate requires a measured
-    // search (see POC-FITNESS-2026-12-30.md, criterion F-search).
+    // Search measurement (phase2, EPUB-ACCEL-20261231-01).
+    // foliate-js pinned 6170e9c view.search() book mode yields
+    // {progress}, then {index, subitems:[{cfi,excerpt}]}, then 'done'.
+    // The old probe waited for r.cfi/r.excerpt at top level, which
+    // book mode never yields -- that is why search stayed unmeasured.
     try {
         if (typeof view.search === 'function') {
-            const searchT0 = performance.now()
-            let firstMs = null
-            for await (const r of view.search({ query: 'L0100' })) {
-                if (r && typeof r === 'object' && (r.cfi || r.excerpt)) {
-                    firstMs = Math.round(performance.now() - searchT0)
-                    break
+            for (const query of ['L0100', 'L0899', '存在しない文字列XYZ']) {
+                const t0 = performance.now()
+                let firstMs = null, count = 0, doneMs = null
+                for await (const r of view.search({ query })) {
+                    if (r === 'done') { doneMs = Math.round(performance.now() - t0); break }
+                    const items = r?.subitems ?? (r?.cfi ? [r] : [])
+                    if (items.length && firstMs === null)
+                        firstMs = Math.round(performance.now() - t0)
+                    count += items.length
+                    if (performance.now() - t0 > LIMITS.searchAllMs + 5000) break
                 }
-                if (performance.now() - searchT0 > LIMITS.searchFirstMs) break
+                metrics.searches.push({ query, firstMs, doneMs, count })
+                log('T-search', `search:${query}`, firstMs, LIMITS.searchFirstMs,
+                    firstMs !== null && firstMs <= LIMITS.searchFirstMs,
+                    `doneMs=${doneMs} count=${count}`)
             }
-            metrics.searches.push({ query: 'L0100', firstMs })
-        } else metrics.searches.push({ query: 'L0100', firstMs: null, api: 'absent' })
+            const hit = metrics.searches.filter(x => x.count > 0)
+            report('search:first-result',
+                hit.length > 0 && hit.every(x => x.firstMs <= LIMITS.searchFirstMs),
+                hit.map(x => `${x.query}:${x.firstMs}ms`).join(' '))
+            report('search:all-complete',
+                metrics.searches.every(x => x.doneMs !== null && x.doneMs <= LIMITS.searchAllMs),
+                metrics.searches.map(x => `${x.query}:${x.doneMs}ms/${x.count}`).join(' '))
+            report('search:hit-count', hit.length >= 2,
+                metrics.searches.map(x => `${x.query}=${x.count}`).join(' '))
+        } else {
+            report('search:first-result', false, 'view.search absent')
+            log('T-search', 'search:api', null, LIMITS.searchFirstMs, false, 'absent')
+        }
     } catch (e) {
-        metrics.searches.push({ query: 'L0100', firstMs: null, error: String(e?.message ?? e) })
+        report('search:first-result', false, String(e?.message ?? e))
+        log('T-search', 'search:error', null, LIMITS.searchFirstMs, false, e?.message ?? e)
     }
     // Performance hard gates from the measured page turns.
     const turnP95 = percentile(metrics.pageTurns, 0.95)
@@ -257,6 +282,13 @@ async function main() {
         pass: hardPass,
         fitness: { tier: 'poc', score: hardPass ? 60 + soft : 0, hardPass, limits: LIMITS },
         metrics,
+        logs,
+        gates: {
+            'V1-screenshot': { measured: false, reason: 'workflow screenshot step required' },
+            'V2-real-corpus': { measured: false, reason: 'real books not in simulator' },
+            'M1-leadtime': { measured: false, reason: 'recorded from CI timestamps' },
+            'M2-queued': { measured: false, reason: 'recorded from CI timestamps' },
+        },
         elapsedMs: Math.round(performance.now() - t0),
         results,
     }
