@@ -21,6 +21,22 @@ BUNDLE_ID_RE = re.compile(r"^[A-Za-z0-9.-]{3,200}$")
 PRODUCT_ID_RE = re.compile(r"^[A-Za-z0-9._-]{3,200}$")
 MAX_BATCH = 50
 MAX_WRITE_OPS = 10
+# APP-DECISION-20261231-01: only these apps may be submitted via submit_batch.
+SUBMIT_BATCH_ALLOWED_APP_IDS = {
+    "6839898898",  # 小学生漢字 1.0.3
+    "6839050245",  # ITパスポート 1.0.3
+    "6797228406",  # FP2級 1.0.3
+    "6801792293",  # 看護師 1.0.2
+    "6840273284",  # 保健師 1.0.2
+    "6843566081",  # 基本情報 1.0.2
+    "6799754343",  # 応用情報 2.0.2
+    "6840276487",  # 第二種電気 1.0.3
+    "6802119268",  # 登録販売者 1.0.3
+    "6799751657",  # 第二種衛生 1.0.3
+    "6840230101",  # English Listening 1.1.2
+    "6794847479",  # 呑み処アーケード 1.0.3
+}
+VERSION_STRING_RE = re.compile(r"^[0-9]+(\.[0-9]+){0,3}$")
 VERSION_LOCALIZATION_ATTRS = {
     "description",
     "keywords",
@@ -168,6 +184,23 @@ def load_command(path: Path) -> dict:
     request_id = payload.get("request_id")
     if not isinstance(request_id, str) or not REQUEST_ID_RE.fullmatch(request_id):
         raise ValueError("request_id must match [A-Za-z0-9._-]{1,100}.")
+
+    if payload.get("action") == "submit_batch":
+        apps = payload.get("apps")
+        if not isinstance(apps, list) or not apps or len(apps) > 20:
+            raise ValueError("apps must be a non-empty array of at most 20 items.")
+        clean_apps = []
+        for i, item in enumerate(apps):
+            if not isinstance(item, dict):
+                raise ValueError(f"apps[{i}] must be an object.")
+            app_id = validate_resource_id(item.get("app_id"), "app id")
+            if app_id not in SUBMIT_BATCH_ALLOWED_APP_IDS:
+                raise ValueError(f"app_id {app_id} is not in the submit_batch allow-list.")
+            version = item.get("version")
+            if not isinstance(version, str) or not VERSION_STRING_RE.fullmatch(version):
+                raise ValueError(f"apps[{i}].version is invalid.")
+            clean_apps.append({"app_id": app_id, "version": version})
+        return {"request_id": request_id, "action": "submit_batch", "apps": clean_apps}
 
     if payload.get("action") == "write":
         app_id = validate_resource_id(payload.get("expected_app_id"), "expected app id")
@@ -510,6 +543,181 @@ def execute_write(token: str, command: dict) -> list[dict]:
     return results
 
 
+
+EDITABLE_VERSION_STATES = {
+    "PREPARE_FOR_SUBMISSION",
+    "DEVELOPER_REJECTED",
+    "REJECTED",
+    "METADATA_REJECTED",
+}
+DEFAULT_WHATS_NEW = "ストア掲載情報（説明文・スクリーンショット）を更新しました。"
+
+
+def submit_one_app(token: str, app_id: str, expected_version: str) -> dict:
+    record = {"app_id": app_id, "expected_version": expected_version, "stage": "start"}
+    _, app_resp = api_get(token, f"/v1/apps/{app_id}")
+    app_attrs = ((app_resp.get("data") or {}).get("attributes") or {}) if isinstance(app_resp, dict) else {}
+    record["app_name"] = app_attrs.get("name")
+    record["bundle_id"] = app_attrs.get("bundleId")
+
+    _, versions_resp = api_get(token, f"/v1/apps/{app_id}/appStoreVersions?limit=50")
+    versions = get_data_list(versions_resp)
+    record["versions_seen"] = [
+        {
+            "id": v.get("id"),
+            "version": (v.get("attributes") or {}).get("versionString"),
+            "state": (v.get("attributes") or {}).get("appStoreState"),
+            "platform": (v.get("attributes") or {}).get("platform"),
+        }
+        for v in versions
+    ]
+    target = None
+    for v in versions:
+        attrs = v.get("attributes") or {}
+        if attrs.get("versionString") == expected_version and attrs.get("appStoreState") in EDITABLE_VERSION_STATES:
+            target = v
+            break
+    if target is None:
+        already = [
+            v for v in versions
+            if (v.get("attributes") or {}).get("versionString") == expected_version
+        ]
+        record["stage"] = "no_editable_version"
+        record["already_states"] = [
+            (v.get("attributes") or {}).get("appStoreState") for v in already
+        ]
+        return record
+    version_id = target["id"]
+    platform = (target.get("attributes") or {}).get("platform") or "IOS"
+    record["version_id"] = version_id
+    record["platform"] = platform
+    record["stage"] = "version_found"
+
+    # What's New: fill only when empty.
+    _, loc_resp = api_get(token, f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations?limit=50")
+    whats_new_actions = []
+    for loc in get_data_list(loc_resp):
+        attrs = loc.get("attributes") or {}
+        if not (attrs.get("whatsNew") or "").strip():
+            payload = {
+                "data": {
+                    "type": "appStoreVersionLocalizations",
+                    "id": loc["id"],
+                    "attributes": {"whatsNew": DEFAULT_WHATS_NEW},
+                }
+            }
+            api_request(token, f"/v1/appStoreVersionLocalizations/{loc['id']}", method="PATCH", payload=payload)
+            whats_new_actions.append({"locale": attrs.get("locale"), "filled": True})
+        else:
+            whats_new_actions.append({"locale": attrs.get("locale"), "filled": False})
+    record["whats_new"] = whats_new_actions
+    record["stage"] = "whats_new_checked"
+
+    # Attach latest valid, non-expired build if none attached.
+    _, build_link = api_get(token, f"/v1/appStoreVersions/{version_id}/relationships/build")
+    attached_ids = get_data_ids(build_link)
+    if attached_ids:
+        record["build_id"] = sorted(attached_ids)[0]
+        record["build_attached_now"] = False
+    else:
+        _, builds_resp = api_get(token, f"/v1/apps/{app_id}/builds?limit=50&sort=-uploadedDate")
+        chosen = None
+        for b in get_data_list(builds_resp):
+            attrs = b.get("attributes") or {}
+            if attrs.get("processingState") == "VALID" and not attrs.get("expired"):
+                chosen = b
+                break
+        if chosen is None:
+            record["stage"] = "no_valid_build"
+            return record
+        record["build_id"] = chosen["id"]
+        record["build_version"] = (chosen.get("attributes") or {}).get("version")
+        payload = {"data": {"type": "builds", "id": chosen["id"]}}
+        api_request(token, f"/v1/appStoreVersions/{version_id}/relationships/build", method="PATCH", payload=payload)
+        record["build_attached_now"] = True
+    record["stage"] = "build_attached"
+
+    # Reuse an existing draft review submission when present.
+    _, subs_resp = api_get(token, f"/v1/apps/{app_id}/reviewSubmissions?limit=20")
+    submission_id = None
+    for s in get_data_list(subs_resp):
+        attrs = s.get("attributes") or {}
+        if attrs.get("state") == "READY_FOR_REVIEW" and (attrs.get("platform") or platform) == platform:
+            submission_id = s["id"]
+            break
+    if submission_id is None:
+        payload = {
+            "data": {
+                "type": "reviewSubmissions",
+                "attributes": {"platform": platform},
+                "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+            }
+        }
+        _, created = api_request(token, "/v1/reviewSubmissions", method="POST", payload=payload)
+        submission_id = ((created or {}).get("data") or {}).get("id")
+        if not submission_id:
+            raise RuntimeError("reviewSubmission creation returned no id")
+    record["submission_id"] = submission_id
+    record["stage"] = "submission_ready"
+
+    # Add the version as a submission item (ignore already-added errors only
+    # when read-back shows the item present).
+    _, items_resp = api_get(token, f"/v1/reviewSubmissions/{submission_id}/items?limit=50")
+    item_version_ids = set()
+    for item in get_data_list(items_resp):
+        rel = ((item.get("relationships") or {}).get("appStoreVersion") or {}).get("data") or {}
+        if rel.get("id"):
+            item_version_ids.add(rel["id"])
+    if version_id not in item_version_ids:
+        payload = {
+            "data": {
+                "type": "reviewSubmissionItems",
+                "relationships": {
+                    "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": submission_id}},
+                    "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_id}},
+                },
+            }
+        }
+        _, item_resp = api_request(token, "/v1/reviewSubmissionItems", method="POST", payload=payload)
+        record["submission_item_id"] = ((item_resp or {}).get("data") or {}).get("id")
+    record["stage"] = "item_added"
+
+    payload = {
+        "data": {
+            "type": "reviewSubmissions",
+            "id": submission_id,
+            "attributes": {"submitted": True},
+        }
+    }
+    api_request(token, f"/v1/reviewSubmissions/{submission_id}", method="PATCH", payload=payload)
+    record["stage"] = "submitted"
+
+    _, after_sub = api_get(token, f"/v1/reviewSubmissions/{submission_id}")
+    record["submission_state"] = (((after_sub or {}).get("data") or {}).get("attributes") or {}).get("state")
+    _, after_ver = api_get(token, f"/v1/appStoreVersions/{version_id}")
+    record["version_state_after"] = (((after_ver or {}).get("data") or {}).get("attributes") or {}).get("appStoreState")
+    return record
+
+
+def execute_submit_batch(token: str, command: dict) -> list[dict]:
+    results = []
+    for item in command["apps"]:
+        try:
+            record = submit_one_app(token, item["app_id"], item["version"])
+            record["ok"] = record.get("stage") == "submitted"
+        except Exception as exc:  # keep going: one app must not block the rest
+            record = {
+                "app_id": item["app_id"],
+                "expected_version": item["version"],
+                "ok": False,
+                "stage": "error",
+                "error": str(exc)[:1500],
+            }
+        results.append({"operation": "submit_for_review", "outcome": record})
+        print(json.dumps(record, ensure_ascii=False)[:2000])
+    return results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Execute safe App Store Connect commands.")
     parser.add_argument("--command", default="automation/app-store-connect-command.json")
@@ -526,7 +734,9 @@ def main() -> None:
     results = []
     try:
         token = make_token(issuer_id, key_id, key_path)
-        if command["action"] == "write":
+        if command["action"] == "submit_batch":
+            results = execute_submit_batch(token, command)
+        elif command["action"] == "write":
             results = execute_write(token, command)
         else:
             for req in command["requests"]:
