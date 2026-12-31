@@ -323,6 +323,33 @@ async function directChapterXhtml(files, index, chapterPath) {
   return epub.applyDataUris(xhtml, chapterPath, dataUriByPath);
 }
 
+// Extracted mode: chapter images referenced by relative path cannot load
+// as file subresources inside the HTML WebView (allowFileAccessFromFileURLs
+// is off), so every <img> errored and the error overlay covered the body
+// for the whole chapter (インザメガチャーチ). Inline them as data URIs
+// with a hard cap instead; oversized/missing images are skipped and the
+// in-page error handler hides them without blocking reading.
+async function extractedChapterXhtml(extractDir, chapterPath) {
+  const rel = epub.normalizeEpubPath(chapterPath) || chapterPath;
+  const xhtml = await FileSystem.readAsStringAsync(extractDir + rel);
+  const refs = epub.resourceRefsInChapter(xhtml, chapterPath);
+  if (!refs.length) return xhtml;
+  const dataUriByPath = {};
+  let total = 0;
+  for (const ref of refs) {
+    try {
+      const info = await FileSystem.getInfoAsync(extractDir + ref);
+      if (!info.exists || !info.size || info.size > 4 * 1024 * 1024
+          || total + info.size > 12 * 1024 * 1024) continue;
+      const b64 = await FileSystem.readAsStringAsync(extractDir + ref,
+        { encoding: FileSystem.EncodingType.Base64 });
+      dataUriByPath[ref] = 'data:' + epub.mimeForPath(ref) + ';base64,' + b64;
+      total += info.size;
+    } catch (e) { /* skip: hidden in-page, reading continues */ }
+  }
+  return epub.applyDataUris(xhtml, chapterPath, dataUriByPath);
+}
+
 export default function App() {
   const { width: W, height: H } = useWindowDimensions();
   const [store, setStore] = useState(null);
@@ -586,7 +613,7 @@ export default function App() {
             detail: String((e && e.message) || e) }); });
       return () => { cancelled = true; };
     }
-    FileSystem.readAsStringAsync(book.extractDir + rel)
+    extractedChapterXhtml(book.extractDir, chapter.path)
       .then(show)
       .catch(async (firstError) => {
         // Self-heal once: re-extract from the stored book.epub and
@@ -597,8 +624,8 @@ export default function App() {
             book.chapters.map((c) => c.path));
           if (repaired.missingInZip.includes(chapter.path))
             throw new Error('EPUB内に章ファイルがありません: ' + chapter.path);
-          show(await FileSystem.readAsStringAsync(
-            repaired.extractDir + rel));
+          show(await extractedChapterXhtml(
+            repaired.extractDir, chapter.path));
         } catch (repairError) {
           try {
             const { files, index } = await loadZipFiles(book.meta);
@@ -768,13 +795,44 @@ function go(i,notify,animate){
   lastGoAt=Date.now();
   c.style.transition='none';
   c.style.transform=vertical?('translateX('+offset+'px)'):('translateX('+(-offset)+'px)');
+  if(typeof applyWindow==='function')applyWindow();
   if(notify!==false&&window.ReactNativeWebView){
     window.ReactNativeWebView.postMessage(JSON.stringify({type:'page',index:pageIndex,count:n,
       gen:(typeof window.__gen==='number'?window.__gen:null),stride:stridePx,
       textWidth:textWidthPx,pitch:pitchPx,vertical:vertical}));
   }
 }
+var blockRanges=null;
+function buildBlockRanges(){
+  var c=document.getElementById('content');
+  var kids=Array.prototype.slice.call(c.children);
+  if(kids.length===1&&kids[0].children.length>20)
+    kids=Array.prototype.slice.call(kids[0].children);
+  if(kids.length<20){blockRanges=null;return;}
+  var cr=c.getBoundingClientRect();
+  blockRanges=kids.map(function(el){
+    var er=el.getBoundingClientRect();
+    var a=vertical?(cr.right-er.right):(er.left-cr.left);
+    var b=vertical?(cr.right-er.left):(er.right-cr.left);
+    return {el:el,from:Math.floor(Math.min(a,b)/stridePx),
+      to:Math.floor(Math.max(a,b)/stridePx)};
+  });
+}
+// Paint only blocks near the current page. The whole chapter is one huge
+// max-content layer (269 screens for a long chapter); rasterizing all of
+// it on a slider jump terminated the content process. visibility:hidden
+// keeps layout/pageCount identical while skipping paint of far blocks.
+function applyWindow(){
+  if(!blockRanges)return;
+  var lo=pageIndex-2,hi=pageIndex+3;
+  for(var i=0;i<blockRanges.length;i++){
+    var r=blockRanges[i];
+    var vis=(r.to>=lo&&r.from<=hi)?'visible':'hidden';
+    if(r.el.style.visibility!==vis)r.el.style.visibility=vis;
+  }
+}
 function layout(){
+  buildBlockRanges();
   if(startFraction>=0){var n=pageCount();go(Math.floor(startFraction*n),true,false);startFraction=-1;}
   else go(pageIndex,true,false);
 }
@@ -848,9 +906,13 @@ document.addEventListener('click',function(e){
   }
 });
 document.addEventListener('error',function(e){
-  if(e.target&&e.target.tagName==='IMG'&&window.ReactNativeWebView)
-    window.ReactNativeWebView.postMessage(JSON.stringify({type:'imageError',src:e.target.src||''}));
+  if(e.target&&(e.target.tagName==='IMG'||e.target.tagName==='image')){
+    e.target.style.display='none';}
 },true);
+// Lazy/decode-async images: a long chapter must not decode every image
+// up front (memory pressure on slider jumps).
+document.querySelectorAll('img').forEach(function(im){
+  im.loading='lazy';im.decoding='async';});
 setTimeout(function(){var c=document.getElementById('content');if(c)c.style.visibility='visible';},3000);
 requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.forEach(function(t){window.__highlight(t);});layout();document.getElementById('content').style.visibility='visible';});});
 </script></body></html>`;
@@ -992,6 +1054,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
       setPage((prev) => (prev.index === index && prev.count === count
         ? prev : { index, count }));
       setReaderReady(true); setLoadTimedOut(false);
+      setReaderError((prev) => (prev ? null : prev));
       const latestStore = storeRef.current;
       if (book && latestStore) {
         const key = book.meta.id + ':' + chapterIndex + ':' + index + ':' + count;
@@ -1015,8 +1078,10 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){highlights.for
       if (text) { setSelection((prev) => (prev === text ? prev : text));
         setPanel((prev) => (prev === 'selection' ? prev : 'selection')); }
     }
-    else if (msg.type === 'imageError') setReaderError(
-      { title: '画像を読み込めませんでした', detail: 'このページの画像ファイルを表示できませんでした。' });
+    else if (msg.type === 'imageError') {
+      // A single broken image must not block the whole chapter: the
+      // in-page handler already hid it. Never raise the reader overlay.
+    }
     else if (msg.type === 'image') setImageUri(msg.src);
     else if (msg.type === 'link' && book && chapter) {
       if (/^(https?:|mailto:)/.test(msg.href || '')) return;
