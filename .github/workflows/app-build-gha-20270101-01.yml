@@ -2,7 +2,7 @@ name: APP-BUILD-20270101-01 GHA native iOS
 on:
   push:
     branches: [main]
-    paths: [automation/app-build-gha-20270101-01.json]
+    paths: [.github/workflows/app-build-gha-20270101-01.yml, automation/app-build-gha-20270101-01.json]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       TEAM_ID: MN3D2ZM44N
-      BUILD_NUMBER: '100'
+      BUILD_NUMBER: '101'
     steps:
       - uses: actions/checkout@v4
       - name: Prepare resources and generate project
@@ -179,7 +179,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       TEAM_ID: MN3D2ZM44N
-      BUILD_NUMBER: '100'
+      BUILD_NUMBER: '101'
     steps:
       - uses: actions/checkout@v4
         with:
