@@ -87,7 +87,7 @@ def main():
         if not rows:
             print(f"bundleId not found: {app} {bundle}", file=sys.stderr); continue
         bid = rows[0]["id"]
-        name = f"APPBUILD20270101 {app}"
+        name = f"APPBUILD20270101 {app} {int(time.time())}"
         prof = api("POST", "/profiles", {"data": {"type": "profiles", "attributes": {
             "name": name, "profileType": "IOS_APP_STORE"},
             "relationships": {
