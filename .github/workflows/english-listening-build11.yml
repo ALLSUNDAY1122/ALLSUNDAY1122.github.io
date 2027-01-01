@@ -1,0 +1,227 @@
+# English Listening 1.1.2 build11 — GHA native build + ASC upload
+# 配置先: main の .github/workflows/english-listening-build11.yml
+#   (workflow_dispatch はデフォルトブランチにファイルがないと起動できないため)
+# ソース: branch codex/english-listening-testflight-v2 の english-listening-sprint/
+#   (project.yml は 1.1.1 / build10。本workflowが 1.1.2 / build11 に書き換えて生成する)
+# 署名: main の automation/signing_setup.py を流用。BUNDLES に english が無いため
+#   signing ジョブ内で実行時に1行追加する (リポジトリ側は変更しない)。
+# 事前確認: preflight が ASC の既存ビルド一覧と予定 buildNumber=11 を並べて表示し、
+#   build11 が既に存在する / 最新番号が 11 以上なら dispatch を失敗させる。
+name: English Listening 1.1.2 build11
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  MARKETING_VERSION: '1.1.2'
+  BUILD_NUMBER: '11'
+  BUNDLE_ID: jp.allsunday1122.englishlistening
+  SRC_BRANCH: codex/english-listening-testflight-v2
+  TEAM_ID: MN3D2ZM44N
+jobs:
+  preflight:
+    name: preflight buildNumber vs TestFlight latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - name: Compare planned buildNumber with existing ASC builds
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, subprocess, sys, time, urllib.request, urllib.error, pathlib
+          def b64u(b): return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+          key = pathlib.Path("/tmp/AuthKey.p8"); key.write_text(os.environ["ASC_PRIVATE_KEY"])
+          header = {"alg": "ES256", "kid": os.environ["ASC_KEY_ID"], "typ": "JWT"}
+          now = int(time.time())
+          payload = {"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 1200,
+                     "aud": "appstoreconnect-v1"}
+          si = f"{b64u(json.dumps(header).encode())}.{b64u(json.dumps(payload).encode())}"
+          der = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)],
+                               input=si.encode(), capture_output=True, check=True).stdout
+          i = 2
+          if der[1] & 0x80: i += der[1] & 0x7f
+          assert der[i] == 0x02; rlen = der[i+1]; r = der[i+2:i+2+rlen]; i += 2 + rlen
+          assert der[i] == 0x02; slen = der[i+1]; s = der[i+2:i+2+slen]
+          raw = r.rjust(32, b"\0")[-32:] + s.rjust(32, b"\0")[-32:]
+          token = f"{si}.{b64u(raw)}"
+          def api(path):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1" + path,
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      return json.loads(resp.read() or b"{}")
+              except urllib.error.HTTPError as e:
+                  print(f"API {path} -> {e.code}: {e.read().decode()[:1000]}", file=sys.stderr); raise
+          bundle = os.environ["BUNDLE_ID"]; planned = int(os.environ["BUILD_NUMBER"])
+          apps = api(f"/apps?filter[bundleId]={bundle}&limit=5").get("data", [])
+          assert apps, f"app not found for bundleId {bundle}"
+          app_id = apps[0]["id"]
+          print("app_id", app_id, "bundleId", bundle)
+          data = api(f"/builds?filter[app]={app_id}&sort=-uploadedDate&limit=50"
+                     "&include=preReleaseVersion&fields[builds]=version,processingState,uploadedDate"
+                     "&fields[preReleaseVersions]=version")
+          vers = {d["id"]: d["attributes"]["version"] for d in data.get("included", [])}
+          rows = []
+          for b in data.get("data", []):
+              a = b["attributes"]
+              rel = (b.get("relationships", {}).get("preReleaseVersion", {})
+                     .get("data") or {}).get("id")
+              rows.append((vers.get(rel, "?"), a.get("version"), a.get("processingState"),
+                           a.get("uploadedDate")))
+          print("=== existing ASC builds (newest first) ===")
+          for r in rows: print(" marketing=%s build=%s state=%s uploaded=%s" % r)
+          nums = [int(r[1]) for r in rows if str(r[1]).isdigit()]
+          latest = max(nums) if nums else None
+          print(f"=== planned: {os.environ['MARKETING_VERSION']} build {planned} | "
+                f"TestFlight/ASC latest build: {latest} ===")
+          if planned in nums:
+              sys.exit(f"ABORT: build {planned} already exists in ASC; do not dispatch")
+          if latest is not None and latest >= planned:
+              sys.exit(f"ABORT: latest build {latest} >= planned {planned}; renumber first")
+          print("PREFLIGHT_OK")
+          PY
+  signing:
+    name: signing
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add english bundle and create distribution cert and profiles
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("automation/signing_setup.py"); s = p.read_text()
+          if '"english"' not in s:
+              s2 = s.replace("BUNDLES = {\n",
+                             'BUNDLES = {\n    "english": "jp.allsunday1122.englishlistening",\n', 1)
+              assert s2 != s, "BUNDLES anchor not found"
+              p.write_text(s2); print("english bundle inserted")
+          else:
+              print("english bundle already present")
+          PY
+          python3 automation/signing_setup.py
+          python3 -c "import json; m=json.load(open('signing-assets/mapping.json')); assert 'english' in m, m.keys(); print('mapping english:', m['english'])"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signing-assets-english
+          path: signing-assets
+          retention-days: 1
+  build:
+    name: english 1.1.2 build11
+    needs: signing
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/english-listening-testflight-v2
+          path: src
+      - name: Set version 1.1.2 build11 and generate project
+        working-directory: src/english-listening-sprint/ios
+        run: |
+          set -euo pipefail
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          echo "audio files: $(find ../audio -type f | wc -l | tr -d ' ')"
+          test -f Resources/lessons-part1.json
+          test -f Resources/lessons-part2.json
+          python3 - <<'PY'
+          import os, pathlib, re
+          p = pathlib.Path("project.yml"); s = p.read_text()
+          s, n1 = re.subn(r"MARKETING_VERSION: [\d.]+",
+                          "MARKETING_VERSION: " + os.environ["MARKETING_VERSION"], s)
+          s, n2 = re.subn(r"CURRENT_PROJECT_VERSION: \d+",
+                          "CURRENT_PROJECT_VERSION: " + os.environ["BUILD_NUMBER"], s)
+          print("marketing replacements", n1, "build replacements", n2)
+          assert n1 == 1 and n2 == 1
+          p.write_text(s)
+          PY
+          grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" project.yml
+          xcodegen generate
+          ls -d *.xcodeproj
+      - uses: actions/download-artifact@v4
+        with:
+          name: signing-assets-english
+          path: signing-assets
+      - name: Install signing assets
+        run: |
+          set -euo pipefail
+          security create-keychain -p signing build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p signing build.keychain
+          security import signing-assets/cert.p12 -k build.keychain -P signing -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k signing build.keychain
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp signing-assets/profiles/*.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"
+          security find-identity -v -p codesigning
+      - name: Write ASC API key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive unsigned (sign at export)
+        working-directory: src/english-listening-sprint/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -project EnglishListeningSprint.xcodeproj -scheme EnglishListeningSprint \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            archive
+      - name: Export IPA
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${TEAM_ID}</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>uploadSymbols</key><false/>
+          <key>destination</key><string>export</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          python3 - <<'PYEOF'
+          import json, plistlib, os
+          m = json.load(open('signing-assets/mapping.json'))["english"]
+          path = os.environ['RUNNER_TEMP'] + '/ExportOptions.plist'
+          d = plistlib.load(open(path,'rb'))
+          d['provisioningProfiles'] = {m['bundle']: m['profileName']}
+          d['signingCertificate'] = 'Apple Distribution'
+          plistlib.dump(d, open(path,'wb'))
+          print(d)
+          PYEOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -lh "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect
+        run: |
+          set -euo pipefail
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          echo "IPA=$IPA"
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "UPLOAD_OK english ${MARKETING_VERSION} build ${BUILD_NUMBER}"
