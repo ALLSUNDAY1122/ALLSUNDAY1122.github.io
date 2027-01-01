@@ -1,0 +1,39 @@
+name: hoshiyomi-simulator
+on: {workflow_dispatch: {}}
+jobs:
+  simulator:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare iOS resources
+        run: |
+          bash apps/hoshiyomi/ios/prepare-ios.sh
+          cp apps/hoshiyomi/app-web/hoshiyomi-7-11.js apps/hoshiyomi/ios/Resources/hoshiyomi-7-11.js
+          test -s apps/hoshiyomi/ios/Resources/hoshiyomi-7-11.js
+          grep -q 'hoshiyomi-7-11.js' apps/hoshiyomi/ios/Resources/hoshiyomi.html
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: cd apps/hoshiyomi/ios && xcodegen generate
+      - name: Build for simulator
+        run: |
+          cd apps/hoshiyomi/ios
+          xcodebuild -project Hoshiyomi.xcodeproj -scheme Hoshiyomi -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Boot, install, launch, screenshot
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          echo "DEVICE=$DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find apps/hoshiyomi/ios/DerivedData -name 'Hoshiyomi.app' -path '*iphonesimulator*' | head -1)
+          echo "APP=$APP"; test -n "$APP"
+          ls "$APP" | grep -E 'hoshiyomi'
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" jp.allsunday1122.hoshiyomi
+          sleep 5
+          xcrun simctl io "$DEVICE" screenshot screenshot.png
+          test -s screenshot.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hoshiyomi-screenshot
+          path: screenshot.png
