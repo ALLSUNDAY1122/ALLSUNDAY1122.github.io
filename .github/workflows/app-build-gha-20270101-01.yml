@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen imagemagick
-          python3 -m pip install --disable-pip-version-check 'cairosvg==2.8.2'
+          python3 -m pip install --break-system-packages --disable-pip-version-check 'cairosvg==2.8.2'
           case "${{ matrix.app }}" in
             kangoshi)
               # GeneratedResources/ is generated, not committed. Same steps as codemagic.yaml kangoshi-ios.
