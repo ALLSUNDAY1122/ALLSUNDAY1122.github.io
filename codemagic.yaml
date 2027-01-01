@@ -20,6 +20,128 @@ workflows:
     scripts:
       - name: Install XcodeGen
         script: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+      - name: Audit release content before audio generation
+        script: |
+          python3 - "$CM_BUILD_DIR/english-listening-sprint" <<'PY'
+          from pathlib import Path
+          import json, plistlib, re, sys
+
+          root = Path(sys.argv[1])
+          html = (root / "index.html").read_text(encoding="utf-8")
+          match = re.search(r"window\.LESSONS\s*=\s*(\[.*?\]);</script>", html, re.S)
+          assert match, "embedded lesson data not found"
+          lessons = json.loads(match.group(1))
+          assert len(lessons) == 150, len(lessons)
+          assert len({lesson["id"] for lesson in lessons}) == 150
+          assert sum(len(lesson["questions"]) for lesson in lessons) == 450
+
+          # StoreKit product IDs and free tier: themes 01-06 in all five regions.
+          app = root / "ios/EnglishListeningSprint"
+          store_source = (app / "LearningStore.swift").read_text(encoding="utf-8")
+          paywall_source = (app / "PaywallView.swift").read_text(encoding="utf-8")
+          project_source = (root / "ios/project.yml").read_text(encoding="utf-8")
+          home_source = (app / "HomeView.swift").read_text(encoding="utf-8")
+          library_source = (app / "LibraryView.swift").read_text(encoding="utf-8")
+          app_source = (app / "EnglishListeningSprintApp.swift").read_text(encoding="utf-8")
+          monthly_id = "jp.allsunday1122.englishlistening.premium.monthly"
+          lifetime_id = "jp.allsunday1122.englishlistening.premium.lifetime"
+          assert monthly_id in store_source and lifetime_id in store_source
+          assert "Product.products(for:" in store_source
+          assert "monthlyPeriod?.unit == .month" in store_source
+          assert "lifetime?.type == .nonConsumable" in store_source
+          assert "hasOneWeekFreeTrial" in store_source
+          assert "Transaction.currentEntitlements" in store_source
+          assert "Transaction.updates" in store_source
+          assert "AppStore.sync()" in store_source
+          assert "await refreshEntitlements(retries: 6)" in store_source
+          assert "await refreshEntitlements(retries: 4)" in store_source
+          assert "guard canAccess(lesson)" in store_source
+          assert "store.requestAccess(to: lesson)" in home_source
+          assert "store.requestAccess(to: lesson)" in library_source
+          assert "PREMIUM" in home_source and "PREMIUM" in library_source
+          assert "onChange(of: scenePhase)" in app_source
+          assert "初回1週間無料トライアル" in paywall_source
+          assert "自動更新されます" in paywall_source
+          assert "購入を復元" in paywall_source
+          assert "プライバシーポリシー" in paywall_source and "利用規約" in paywall_source
+          assert "CURRENT_PROJECT_VERSION: 10" in project_source
+          assert "MARKETING_VERSION: 1.1.1" in project_source
+          assert "legal/tokusho.html" in paywall_source and "morita.apps.support@gmail.com" in paywall_source
+          free_lessons = [
+              lesson for lesson in lessons
+              if int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 6
+          ]
+          assert len(free_lessons) == 30, len(free_lessons)
+          regions = {lesson["region"] for lesson in lessons}
+          assert len(regions) == 5, regions
+          for region in regions:
+              region_lessons = [lesson for lesson in lessons if lesson["region"] == region]
+              free_numbers = {
+                  int(re.search(r"(\d+)$", lesson["id"]).group(1))
+                  for lesson in region_lessons
+                  if int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 6
+              }
+              assert free_numbers == set(range(1, 7)), (region, free_numbers)
+              theme_numbers = {int(re.search(r"(\d+)$", lesson["id"]).group(1)) for lesson in region_lessons}
+              assert len(region_lessons) == 30, (region, len(region_lessons))
+              assert theme_numbers == set(range(1, 31)), (region, theme_numbers)
+          print("PASS: StoreKit product IDs and 30 free lessons (themes 01-06 across 5 regions)")
+
+          audio_paths = []
+          native_audio_paths = []
+          native_lessons = []
+          for part in ("part1", "part2", "part3"):
+              payload = json.loads((root / f"ios/Resources/lessons-{part}.json").read_text(encoding="utf-8"))
+              native_lessons.extend(payload)
+          assert len(native_lessons) == 150, len(native_lessons)
+          assert {item["id"] for item in native_lessons} == {item["id"] for item in lessons}
+          for lesson in lessons:
+              audio_paths.extend(item["path"] for item in lesson["audio"].values())
+              audio_paths.extend(item["path"] for item in lesson["short"]["audio"].values())
+          for lesson in native_lessons:
+              assert lesson.get("voices"), f"{lesson['id']}: voices missing"
+              assert len(lesson["voices"]) == (2 if lesson["region"] == "Canada" else 6), lesson["id"]
+              lesson_audio = list(lesson["audio"].values()) + list(lesson["short"]["audio"].values())
+              for audio_item in lesson_audio:
+                  assert audio_item.get("azureVoice"), f"{lesson['id']}: azureVoice missing"
+                  assert audio_item.get("ssml"), f"{lesson['id']}: SSML missing"
+                  assert f'<voice name="{audio_item["azureVoice"]}">' in audio_item["ssml"], f"{lesson['id']}: SSML/azureVoice mismatch"
+              native_audio_paths.extend(item["path"] for item in lesson_audio)
+          assert len(audio_paths) == 1560, len(audio_paths)
+          assert len(set(audio_paths)) == 1560
+          added_theme_audio_paths = [
+              item["path"]
+              for lesson in lessons
+              if 21 <= int(re.search(r"(\d+)$", lesson["id"]).group(1)) <= 30
+              for audio_map in (lesson["audio"], lesson["short"]["audio"])
+              for item in audio_map.values()
+          ]
+          assert len(added_theme_audio_paths) == 520, len(added_theme_audio_paths)
+          assert len(set(added_theme_audio_paths)) == 520
+          assert len(native_audio_paths) == 1560, len(native_audio_paths)
+          assert len(set(native_audio_paths)) == 1560, "duplicate iOS audio references"
+          assert set(native_audio_paths) == set(audio_paths), "iOS audio references differ from window.LESSONS"
+          missing = [
+              path for path in native_audio_paths
+              if path not in set(added_theme_audio_paths)
+              and (not (root / path).is_file() or (root / path).stat().st_size <= 1000)
+          ]
+          assert not missing, f"missing audio files: {missing[:10]}"
+
+          icon = root / "ios/EnglishListeningSprint/Assets.xcassets/AppIcon.appiconset/EnglishListeningSprint-1024.png"
+          assert icon.is_file() and icon.stat().st_size > 0
+          with (root / "ios/EnglishListeningSprint/PrivacyInfo.xcprivacy").open("rb") as handle:
+              privacy = plistlib.load(handle)
+          assert privacy.get("NSPrivacyTracking") is False
+          assert privacy.get("NSPrivacyCollectedDataTypes") == []
+          reasons = privacy.get("NSPrivacyAccessedAPITypes", [])
+          assert any(
+              item.get("NSPrivacyAccessedAPIType") == "NSPrivacyAccessedAPICategoryUserDefaults"
+              and "CA92.1" in item.get("NSPrivacyAccessedAPITypeReasons", [])
+              for item in reasons
+          )
+          print("PASS: 150 lessons / 450 questions / 1,560 unique iOS audio references and existing audio files (new 520 excluded from file check)")
+          PY
       - name: Generate missing Azure Speech audio
         script: |
           set -euo pipefail
@@ -44,6 +166,31 @@ workflows:
           : "${AZURE_SPEECH_KEY:?AZURE_SPEECH_KEY is missing from azure_speech group}"
           : "${AZURE_SPEECH_REGION:?AZURE_SPEECH_REGION is missing from azure_speech group}"
           EXPECTED_AUDIO_COUNT=520 AZURE_SPEECH_CONCURRENCY=5 SLOT_FILTER="21,22,23,24,25,26,27,28,29,30" python3 scripts/generate_audio_azure.py
+      - name: Archive generated audio
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, zipfile
+
+          raw = subprocess.check_output([
+              "git", "ls-files", "--others", "-z", "--",
+              "english-listening-sprint/audio/"
+          ])
+          paths = sorted(Path(p.decode("utf-8")) for p in raw.split(b"\0")
+                         if p and p.lower().endswith(b".mp3"))
+          assert len(paths) == 520, f"Expected 520 untracked MP3 files, found {len(paths)}"
+          assert all(path.is_file() for path in paths)
+          archive = Path("english-listening-generated-audio.zip")
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+              for path in paths:
+                  output.write(path, path.as_posix())
+          with zipfile.ZipFile(archive) as output:
+              assert len(output.namelist()) == 520
+              assert output.testzip() is None
+          print(f"PASS: archived {len(paths)} untracked MP3 files to {archive}")
+          PY
       - name: Audit release content
         script: |
           python3 - "$CM_BUILD_DIR/english-listening-sprint" <<'PY'
@@ -203,6 +350,7 @@ workflows:
           print("PASS: signed IPA contains the release content and signing assets")
           PY
     artifacts:
+      - english-listening-generated-audio.zip
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing:
