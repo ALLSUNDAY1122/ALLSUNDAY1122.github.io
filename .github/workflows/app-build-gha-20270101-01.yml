@@ -1,0 +1,174 @@
+name: APP-BUILD-20270101-01 GHA native iOS
+on:
+  push:
+    branches: [main]
+    paths: [automation/app-build-gha-20270101-01.json]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.app }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - {app: kanji, dir: apps/kanji-sprint/ios, project: KanjiStudy.xcodeproj, scheme: KanjiStudy}
+          - {app: itpassport, dir: apps/it-passport-rebuild/ios, project: ITPassportStudy.xcodeproj, scheme: ITPassportStudy}
+          - {app: fp2, dir: fp2-manabi-sprint/ios, project: FP2ManabiSprint.xcodeproj, scheme: FP2ManabiSprint}
+          - {app: kangoshi, dir: kangoshi-sprint/ios, project: KangoshiSprint.xcodeproj, scheme: KangoshiSprint}
+          - {app: hokenshi, dir: apps/hokenshi-sprint/ios, project: HokenshiStudy.xcodeproj, scheme: HokenshiStudy}
+          - {app: fe, dir: apps/fe-sprint/ios, project: FEStudy.xcodeproj, scheme: FEStudy}
+          - {app: ap, dir: apps/ap-sprint/ios, project: APStudy.xcodeproj, scheme: APStudy}
+          - {app: electrician2, dir: electrician2-sprint/ios, project: Electrician2Sprint.xcodeproj, scheme: Electrician2Sprint}
+          - {app: touhan, dir: touroku-hanbaisha-ios/native-ios, project: TouhanSprint.xcodeproj, scheme: TouhanSprint}
+          - {app: health2, dir: ios/health-manager-2, project: HealthManager2.xcodeproj, scheme: HealthManager2}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: MN3D2ZM44N
+      BUILD_NUMBER: '100'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare resources and generate project
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -euo pipefail
+          if [ -f prepare-ios.sh ]; then bash prepare-ios.sh; fi
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          python3 - <<'PY'
+          import os, pathlib, re
+          p = pathlib.Path('project.yml'); s = p.read_text()
+          s2, n = re.subn(r'CURRENT_PROJECT_VERSION: \d+', 'CURRENT_PROJECT_VERSION: ' + os.environ['BUILD_NUMBER'], s)
+          print('build number replacements', n)
+          p.write_text(s2)
+          PY
+          xcodegen generate
+          ls -d *.xcodeproj
+      - name: Write ASC API key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive with automatic signing
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project "${{ matrix.project }}" -scheme "${{ matrix.scheme }}" \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            archive
+      - name: Export IPA
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${TEAM_ID}</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>uploadSymbols</key><false/>
+          <key>destination</key><string>export</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -lh "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect
+        run: |
+          set -euo pipefail
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          echo "IPA=$IPA"
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "UPLOAD_OK ${{ matrix.app }}"
+  nomidokoro:
+    name: nomidokoro
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: MN3D2ZM44N
+      BUILD_NUMBER: '100'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ALLSUNDAY1122/nomikai-arcade-ios
+          ref: codex/nomikai-arcade-ios-release
+          path: nomikai
+      - name: Install CocoaPods dependencies
+        working-directory: nomikai
+        run: |
+          set -euo pipefail
+          pod install --repo-update
+          test -d NomikaiArcade.xcworkspace
+      - name: Write ASC API key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive with automatic signing
+        working-directory: nomikai
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace NomikaiArcade.xcworkspace -scheme NomikaiArcade \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION=1.0.3 CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            ENABLE_USER_SCRIPT_SANDBOXING=NO \
+            archive
+      - name: Export IPA
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${TEAM_ID}</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>uploadSymbols</key><false/>
+          <key>destination</key><string>export</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -lh "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect
+        run: |
+          set -euo pipefail
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          echo "IPA=$IPA"
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "UPLOAD_OK nomidokoro"
