@@ -26,7 +26,7 @@ jobs:
   build:
     needs: signing
     name: ${{ matrix.app }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -173,7 +173,7 @@ jobs:
   nomidokoro:
     needs: signing
     name: nomidokoro
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
