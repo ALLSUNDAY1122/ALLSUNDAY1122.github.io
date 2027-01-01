@@ -61,7 +61,17 @@ def main():
 
     # existing distribution certs
     certs = api("GET", "/certificates?filter[certificateType]=IOS_DISTRIBUTION&limit=50")
-    print("existing IOS_DISTRIBUTION certs:", len(certs.get("data", [])))
+    rows = certs.get("data", [])
+    print("existing IOS_DISTRIBUTION certs:", len(rows))
+    for c in rows:
+        a = c.get("attributes", {})
+        print("cert", c["id"], a.get("name"), a.get("expirationDate"), a.get("serialNumber"))
+    if len(rows) >= 2:
+        # revoke newest (created by previous run, private key not retained)
+        rows_sorted = sorted(rows, key=lambda c: c.get("attributes", {}).get("expirationDate", ""), reverse=True)
+        victim = rows_sorted[0]["id"]
+        print("revoking newest cert", victim)
+        api("DELETE", f"/certificates/{victim}")
 
     subprocess.run(["openssl", "genrsa", "-out", str(OUT / "dist.key"), "2048"], check=True)
     subprocess.run(["openssl", "req", "-new", "-key", str(OUT / "dist.key"),
