@@ -76,7 +76,8 @@ def main():
                     "-out", str(OUT / "dist.pem")], check=True)
     subprocess.run(["openssl", "pkcs12", "-export", "-inkey", str(OUT / "dist.key"),
                     "-in", str(OUT / "dist.pem"), "-out", str(OUT / "cert.p12"),
-                    "-passout", "pass:signing", "-name", "Apple Distribution"], check=True)
+                    "-passout", "pass:signing", "-name", "Apple Distribution",
+                    "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1"], check=True)
     print("cert created:", cert_id)
 
     mapping = {}
