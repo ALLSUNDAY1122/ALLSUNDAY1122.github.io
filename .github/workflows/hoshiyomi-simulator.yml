@@ -1,0 +1,21 @@
+name: hoshiyomi-simulator
+on: {workflow_dispatch: {}}
+jobs:
+  simulator:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare iOS resources
+        run: |
+          bash apps/hoshiyomi/ios/prepare-ios.sh
+          cp apps/hoshiyomi/app-web/hoshiyomi-7-11.js apps/hoshiyomi/ios/Resources/hoshiyomi-7-11.js
+          test -s apps/hoshiyomi/ios/Resources/hoshiyomi-7-11.js
+          grep -q 'hoshiyomi-7-11.js' apps/hoshiyomi/ios/Resources/hoshiyomi.html
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: cd apps/hoshiyomi/ios && xcodegen generate
+      - name: Build for simulator
+        run: |
+          cd apps/hoshiyomi/ios
+          xcodebuild -project Hoshiyomi.xcodeproj -scheme Hoshiyomi -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
