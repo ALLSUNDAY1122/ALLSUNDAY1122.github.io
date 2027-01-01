@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 
 mkdir -p Resources
 cp ../app-web/hoshiyomi.html Resources/hoshiyomi.html
+cp ../app-web/hoshiyomi-7-11.js Resources/hoshiyomi-7-11.js
 test -s Resources/hoshiyomi.html
 
 python3 - <<'PY'
