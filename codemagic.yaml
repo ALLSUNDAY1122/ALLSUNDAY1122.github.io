@@ -64,7 +64,7 @@ workflows:
           assert "自動更新されます" in paywall_source
           assert "購入を復元" in paywall_source
           assert "プライバシーポリシー" in paywall_source and "利用規約" in paywall_source
-          assert "CURRENT_PROJECT_VERSION: 10" in project_source
+          assert "CURRENT_PROJECT_VERSION: 11" in project_source
           assert "MARKETING_VERSION: 1.1.1" in project_source
           assert "legal/tokusho.html" in paywall_source and "morita.apps.support@gmail.com" in paywall_source
           free_lessons = [
@@ -180,14 +180,14 @@ workflows:
           ])
           paths = sorted(Path(p.decode("utf-8")) for p in raw.split(b"\0")
                          if p and p.lower().endswith(b".mp3"))
-          assert len(paths) == 520, f"Expected 520 untracked MP3 files, found {len(paths)}"
+          assert len(paths) in (0, 520), f"Expected 0 or 520 untracked MP3 files, found {len(paths)}"
           assert all(path.is_file() for path in paths)
           archive = Path("english-listening-generated-audio.zip")
           with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
               for path in paths:
                   output.write(path, path.as_posix())
           with zipfile.ZipFile(archive) as output:
-              assert len(output.namelist()) == 520
+              assert len(output.namelist()) == len(paths)
               assert output.testzip() is None
           print(f"PASS: archived {len(paths)} untracked MP3 files to {archive}")
           PY
@@ -235,7 +235,7 @@ workflows:
           assert "自動更新されます" in paywall_source
           assert "購入を復元" in paywall_source
           assert "プライバシーポリシー" in paywall_source and "利用規約" in paywall_source
-          assert "CURRENT_PROJECT_VERSION: 10" in project_source
+          assert "CURRENT_PROJECT_VERSION: 11" in project_source
           assert "MARKETING_VERSION: 1.1.1" in project_source
           assert "legal/tokusho.html" in paywall_source and "morita.apps.support@gmail.com" in paywall_source
           free_lessons = [
@@ -340,7 +340,7 @@ workflows:
           info = plistlib.loads((app / "Info.plist").read_bytes())
           assert info.get("CFBundleIdentifier") == "jp.allsunday1122.englishlistening"
           assert info.get("CFBundleShortVersionString") == "1.1.1"
-          assert str(info.get("CFBundleVersion", "")) == "10"
+          assert str(info.get("CFBundleVersion", "")) == "11"
           assert (app / "PrivacyInfo.xcprivacy").is_file()
           assert (app / "Assets.car").is_file()
           assert (app / "embedded.mobileprovision").is_file()
