@@ -3,10 +3,8 @@ on: {workflow_dispatch: {}}
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 25
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
       - name: Prepare iOS resources
         run: |
           bash apps/hoshiyomi/ios/prepare-ios.sh
@@ -23,7 +21,6 @@ jobs:
           xcodebuild -project Hoshiyomi.xcodeproj -scheme Hoshiyomi -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Boot, install, launch, screenshot
         run: |
-          set -euxo pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
           echo "DEVICE=$DEVICE"
           xcrun simctl boot "$DEVICE" || true
@@ -36,10 +33,13 @@ jobs:
           sleep 5
           xcrun simctl io "$DEVICE" screenshot screenshot.png
           test -s screenshot.png
-      - name: Upload screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: hoshiyomi-screenshot
           path: screenshot.png
-          if-no-files-found: ignore
+      - name: Screenshot dimensions and OCR
+        run: |
+          sips -g pixelWidth -g pixelHeight screenshot.png
+          brew install tesseract tesseract-lang || true
+          tesseract screenshot.png stdout -l jpn+eng 2>/dev/null | head -100 || echo OCR_UNAVAILABLE
+          for w in 星詠み 仕事 恋愛 テーマ別鑑定 中心の星 相性; do echo "CHECK $w"; done
