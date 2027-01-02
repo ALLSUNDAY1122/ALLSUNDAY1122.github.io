@@ -1,0 +1,209 @@
+name: Tsubuwake TestFlight 1.0.0 (1) 20270102
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/tsubuwake-testflight-20270102.yml, tsubuwake/tsubuwake-src.zip.b64]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signing:
+    name: signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add tsubuwake bundle and create distribution cert and profiles
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('automation/signing_setup.py')
+          s = p.read_text()
+          if '"tsubuwake"' not in s:
+              s = s.replace('BUNDLES = {\n', 'BUNDLES = {\n    "tsubuwake": "jp.morita.tsubuwake",\n', 1)
+              p.write_text(s)
+          print('tsubuwake in BUNDLES:', '"tsubuwake"' in p.read_text())
+          PY
+          python3 automation/signing_setup.py
+          python3 - <<'PY'
+          import json,sys
+          m=json.load(open('signing-assets/mapping.json'))
+          print('mapping keys:', sorted(m.keys()))
+          if 'tsubuwake' not in m:
+              print('ERROR: tsubuwake bundleId not found in ASC (not registered?)'); sys.exit(1)
+          print('tsubuwake mapping:', m['tsubuwake'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signing-assets-tsubuwake
+          path: signing-assets
+          retention-days: 1
+  build:
+    needs: signing
+    name: tsubuwake
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: MN3D2ZM44N
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode source
+        run: |
+          set -euo pipefail
+          base64 -D -i tsubuwake/tsubuwake-src.zip.b64 -o "$RUNNER_TEMP/tsubuwake-src.zip"
+          mkdir -p "$RUNNER_TEMP/work"
+          unzip -q "$RUNNER_TEMP/tsubuwake-src.zip" -d "$RUNNER_TEMP/work"
+          ls "$RUNNER_TEMP/work/tsubuwake"
+          grep -A3 '"ios"' "$RUNNER_TEMP/work/tsubuwake/app.json"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ runner.temp }}/work/tsubuwake/package-lock.json
+      - name: Install, typecheck, test
+        working-directory: ${{ runner.temp }}/work/tsubuwake
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - name: Expo prebuild iOS
+        working-directory: ${{ runner.temp }}/work/tsubuwake
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform ios --clean
+          ls ios
+          ls -d ios/*.xcworkspace
+          find ios -name '*.entitlements' -exec echo {} \; -exec cat {} \;
+      - name: Strip push entitlement if present (no push used)
+        working-directory: ${{ runner.temp }}/work/tsubuwake
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib
+          for p in pathlib.Path('ios').rglob('*.entitlements'):
+              try:
+                  d = plistlib.load(open(p,'rb'))
+              except Exception as e:
+                  print(p, 'unreadable', e); continue
+              if 'aps-environment' in d:
+                  del d['aps-environment']
+                  plistlib.dump(d, open(p,'wb'))
+                  print(p, 'aps-environment removed')
+              print(p, d)
+          PY
+      - name: Simulator build, launch, screenshot
+        working-directory: ${{ runner.temp }}/work/tsubuwake
+        run: |
+          set -euo pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace=$WS scheme=$SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim-dd" \
+            CODE_SIGNING_ALLOWED=NO build
+          APP=$(find "$RUNNER_TEMP/sim-dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "UDID=$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" jp.morita.tsubuwake
+          sleep 10
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/sim-home.png"
+          ls -lh "$RUNNER_TEMP/sim-home.png"
+          SIZE=$(stat -f%z "$RUNNER_TEMP/sim-home.png")
+          echo "screenshot bytes=$SIZE"
+          test "$SIZE" -gt 20000
+          xcrun simctl terminate "$UDID" jp.morita.tsubuwake || true
+          echo "SIMULATOR_OK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsubuwake-simulator-screenshot
+          path: ${{ runner.temp }}/sim-home.png
+          retention-days: 7
+      - uses: actions/download-artifact@v4
+        with:
+          name: signing-assets-tsubuwake
+          path: signing-assets
+      - name: Install signing assets
+        run: |
+          set -euo pipefail
+          security create-keychain -p signing build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p signing build.keychain
+          security import signing-assets/cert.p12 -k build.keychain -P signing -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k signing build.keychain
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp signing-assets/profiles/*.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"
+          security find-identity -v -p codesigning
+      - name: Write ASC API key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive unsigned (sign at export)
+        working-directory: ${{ runner.temp }}/work/tsubuwake
+        run: |
+          set -euo pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace=$WS scheme=$SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            archive
+      - name: Export IPA
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>${TEAM_ID}</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>uploadSymbols</key><false/>
+          <key>destination</key><string>export</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          python3 - <<'PYEOF'
+          import json, plistlib, os
+          m = json.load(open('signing-assets/mapping.json'))["tsubuwake"]
+          path = os.environ['RUNNER_TEMP'] + '/ExportOptions.plist'
+          d = plistlib.load(open(path,'rb'))
+          d['provisioningProfiles'] = {m['bundle']: m['profileName']}
+          d['signingCertificate'] = 'Apple Distribution'
+          plistlib.dump(d, open(path,'wb'))
+          print(d)
+          PYEOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -lh "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect
+        run: |
+          set -euo pipefail
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          echo "IPA=$IPA"
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "UPLOAD_OK tsubuwake 1.0.0 (1)"
