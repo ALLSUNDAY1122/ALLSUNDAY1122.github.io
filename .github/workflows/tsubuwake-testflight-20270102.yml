@@ -188,14 +188,23 @@ jobs:
           IDENTITY=$(security find-identity -v -p codesigning | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           echo "IDENTITY=$IDENTITY"
           test -n "$IDENTITY"
+          KC="$HOME/Library/Keychains/build.keychain-db"
+          ls -lh "$KC"
+          security unlock-keychain -p signing build.keychain
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k signing build.keychain
+          echo "--- codesign smoke test ---"
+          cp /bin/ls "$RUNNER_TEMP/testbin"
+          time perl -e 'alarm shift; exec @ARGV' 60 codesign --force --verbose=4 --keychain "$KC" --sign "$IDENTITY" --timestamp=none "$RUNNER_TEMP/testbin" </dev/null
+          echo "SMOKE_OK"
+          du -sh "$APP" "$APP/Frameworks"/* 2>/dev/null | sort -h | tail -20
           echo "--- signing nested code ---"
           find "$APP" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -print0 |
           while IFS= read -r -d '' f; do
             echo "sign $f"
-            codesign --force --sign "$IDENTITY" --timestamp=none "$f"
+            time perl -e 'alarm shift; exec @ARGV' 300 codesign --force --verbose=2 --keychain "$KC" --sign "$IDENTITY" --timestamp=none "$f" </dev/null
           done
           echo "--- signing app ---"
-          codesign --force --sign "$IDENTITY" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP"
+          time perl -e 'alarm shift; exec @ARGV' 300 codesign --force --verbose=2 --keychain "$KC" --sign "$IDENTITY" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP" </dev/null
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dvv "$APP" 2>&1 | head -20
           mkdir -p "$RUNNER_TEMP/export/Payload"
