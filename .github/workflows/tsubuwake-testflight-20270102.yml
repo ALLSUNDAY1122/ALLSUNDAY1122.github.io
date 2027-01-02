@@ -142,6 +142,8 @@ jobs:
           security unlock-keychain -p signing build.keychain
           security import signing-assets/cert.p12 -k build.keychain -P signing -T /usr/bin/codesign -T /usr/bin/security
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k signing build.keychain
+          security list-keychains -d user -s build.keychain login.keychain
+          security unlock-keychain -p signing build.keychain
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           cp signing-assets/profiles/*.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"
           security find-identity -v -p codesigning
@@ -182,14 +184,18 @@ jobs:
           echo "--- entitlements ---"
           cat "$RUNNER_TEMP/entitlements.plist"
           /usr/libexec/PlistBuddy -c 'Set :get-task-allow false' "$RUNNER_TEMP/entitlements.plist" || true
+          security find-identity -v -p codesigning
+          IDENTITY=$(security find-identity -v -p codesigning | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "IDENTITY=$IDENTITY"
+          test -n "$IDENTITY"
           echo "--- signing nested code ---"
           find "$APP" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -print0 |
           while IFS= read -r -d '' f; do
             echo "sign $f"
-            codesign --force --sign "Apple Distribution" --timestamp=none "$f"
+            codesign --force --sign "$IDENTITY" --timestamp=none "$f"
           done
           echo "--- signing app ---"
-          codesign --force --sign "Apple Distribution" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP"
+          codesign --force --sign "$IDENTITY" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dvv "$APP" 2>&1 | head -20
           mkdir -p "$RUNNER_TEMP/export/Payload"
