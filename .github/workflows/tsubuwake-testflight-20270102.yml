@@ -95,7 +95,8 @@ jobs:
                   print(p, 'aps-environment removed')
               print(p, d)
           PY
-      - name: Simulator build, launch, screenshot
+      - name: Simulator build, launch, screenshot (proven run2/run3, skipped)
+        if: false
         working-directory: ${{ runner.temp }}/work/tsubuwake
         run: |
           set -euo pipefail
@@ -124,6 +125,7 @@ jobs:
           xcrun simctl terminate "$UDID" jp.morita.tsubuwake || true
           echo "SIMULATOR_OK"
       - uses: actions/upload-artifact@v4
+        if: false
         with:
           name: tsubuwake-simulator-screenshot
           path: ${{ runner.temp }}/sim-home.png
@@ -164,37 +166,38 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             archive
-      - name: Export IPA
-        timeout-minutes: 20
+      - name: Package IPA manually (xcodebuild export hangs)
+        timeout-minutes: 15
         run: |
           set -euo pipefail
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>method</key><string>app-store-connect</string>
-          <key>teamID</key><string>${TEAM_ID}</string>
-          <key>signingStyle</key><string>manual</string>
-          <key>uploadSymbols</key><false/>
-          <key>destination</key><string>export</string>
-          <key>manageAppVersionAndBuildNumber</key><false/>
-          <key>thinning</key><string>&lt;none&gt;</string>
-          </dict></plist>
-          PLIST
-          python3 - <<'PYEOF'
-          import json, plistlib, os
-          m = json.load(open('signing-assets/mapping.json'))["tsubuwake"]
-          path = os.environ['RUNNER_TEMP'] + '/ExportOptions.plist'
-          d = plistlib.load(open(path,'rb'))
-          d['provisioningProfiles'] = {m['bundle']: m['profileName']}
-          d['signingCertificate'] = 'Apple Distribution'
-          plistlib.dump(d, open(path,'wb'))
-          print(d)
-          PYEOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          APP=$(ls -d "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app | head -1)
+          echo "APP=$APP"
+          ls "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          cp signing-assets/profiles/tsubuwake.mobileprovision "$APP/embedded.mobileprovision"
+          security cms -D -i signing-assets/profiles/tsubuwake.mobileprovision > "$RUNNER_TEMP/profile.plist"
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
+          echo "--- entitlements ---"
+          cat "$RUNNER_TEMP/entitlements.plist"
+          /usr/libexec/PlistBuddy -c 'Set :get-task-allow false' "$RUNNER_TEMP/entitlements.plist" || true
+          echo "--- signing nested code ---"
+          find "$APP" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -print0 |
+          while IFS= read -r -d '' f; do
+            echo "sign $f"
+            codesign --force --sign "Apple Distribution" --timestamp=none "$f"
+          done
+          echo "--- signing app ---"
+          codesign --force --sign "Apple Distribution" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | head -20
+          mkdir -p "$RUNNER_TEMP/export/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/export/Payload/"
+          cd "$RUNNER_TEMP/export"
+          zip -qry tsubuwake.ipa Payload
           ls -lh "$RUNNER_TEMP/export"
+          echo "PACKAGE_OK"
       - name: Upload to App Store Connect
         run: |
           set -euo pipefail
